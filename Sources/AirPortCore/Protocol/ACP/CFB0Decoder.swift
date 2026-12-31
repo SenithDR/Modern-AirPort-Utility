@@ -203,3 +203,77 @@ public enum CFB0Decoder {
         }
     }
 }
+
+/// Clean-room encoder for AirPort 7.x CFB0 binary dictionaries and values.
+public enum CFB0Encoder {
+    public static func encode(_ value: CFB0Value) -> Data {
+        var out = Data()
+        out.append(contentsOf: [0x43, 0x46, 0x42, 0x30]) // "CFB0"
+        encodeValue(value, into: &out)
+        out.append(contentsOf: [0x45, 0x4E, 0x44, 0x21]) // "END!"
+        return out
+    }
+
+    private static func appendUIntBE(_ value: UInt64, width: Int, into out: inout Data) {
+        for shift in stride(from: (width - 1) * 8, through: 0, by: -8) {
+            out.append(UInt8((value >> UInt64(shift)) & 0xFF))
+        }
+    }
+
+    private static func encodeCString(_ value: String, into out: inout Data) {
+        out.append(0x70) // 'p'
+        out.append(Data(value.utf8))
+        out.append(0x00)
+    }
+
+    private static func encodeValue(_ value: CFB0Value, into out: inout Data) {
+        switch value {
+        case .bool(let flag):
+            out.append(flag ? 0x09 : 0x08)
+        case .uint(let u):
+            if u <= 0xFF {
+                out.append(0x10)
+                appendUIntBE(u, width: 1, into: &out)
+            } else if u <= 0xFFFF {
+                out.append(0x11)
+                appendUIntBE(u, width: 2, into: &out)
+            } else if u <= 0xFFFF_FFFF {
+                out.append(0x12)
+                appendUIntBE(u, width: 4, into: &out)
+            } else {
+                out.append(0x13)
+                appendUIntBE(u, width: 8, into: &out)
+            }
+        case .string(let s):
+            encodeCString(s, into: &out)
+        case .bytes(let data):
+            let count = data.count
+            if count < 0x0F {
+                out.append(0x40 | UInt8(count))
+            } else if count <= 0xFF {
+                out.append(contentsOf: [0x4F, 0x10, UInt8(count)])
+            } else if count <= 0xFFFF {
+                out.append(contentsOf: [0x4F, 0x11])
+                appendUIntBE(UInt64(count), width: 2, into: &out)
+            } else {
+                out.append(contentsOf: [0x4F, 0x12])
+                appendUIntBE(UInt64(count), width: 4, into: &out)
+            }
+            out.append(data)
+        case .array(let items):
+            out.append(0xA0)
+            for item in items {
+                encodeValue(item, into: &out)
+            }
+            out.append(0x00)
+        case .dictionary(let dict):
+            out.append(0xD0)
+            for key in dict.keys.sorted() {
+                guard let item = dict[key] else { continue }
+                encodeCString(key, into: &out)
+                encodeValue(item, into: &out)
+            }
+            out.append(0x00)
+        }
+    }
+}

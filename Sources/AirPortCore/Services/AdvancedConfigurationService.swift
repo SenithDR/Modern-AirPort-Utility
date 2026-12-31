@@ -153,7 +153,12 @@ public final class DefaultAdvancedConfigurationService: AdvancedConfigurationSer
         if let comm = proposed.snmp.communityString, !comm.isEmpty {
             updates[ACPPropertyKey.snmpCommunity] = .string(comm.unsafeRawValue)
         }
-        try await acpClient.writeProperties(session: session, updates: updates, confirmationToken: confirmationToken)
-        return try await readAdvancedConfig(session: session)
+        let changedKeys = Set(changeSet.diffs.map(\.fieldKey))
+        let filtered = changedKeys.isEmpty ? updates : updates.filter { changedKeys.contains($0.key) }
+        guard !filtered.isEmpty else {
+            return proposed
+        }
+        try await acpClient.writeProperties(session: session, updates: filtered, confirmationToken: confirmationToken)
+        return proposed
     }
 }

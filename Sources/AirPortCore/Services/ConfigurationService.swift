@@ -133,7 +133,12 @@ public final class DefaultConfigurationService: ConfigurationService, @unchecked
         confirmationToken: String
     ) async throws -> CoreConfigurationSnapshot {
         let updates = try Self.encodeCoreUpdates(from: proposed)
-        try await acpClient.writeProperties(session: session, updates: updates, confirmationToken: confirmationToken)
-        return try await readCoreConfig(session: session)
+        let changedKeys = Set(changeSet.diffs.map(\.fieldKey))
+        let filtered = changedKeys.isEmpty ? updates : updates.filter { changedKeys.contains($0.key) }
+        guard !filtered.isEmpty else {
+            return proposed
+        }
+        try await acpClient.writeProperties(session: session, updates: filtered, confirmationToken: confirmationToken)
+        return proposed
     }
 }

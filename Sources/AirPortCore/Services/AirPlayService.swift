@@ -91,7 +91,12 @@ public final class DefaultAirPlayService: AirPlayService, @unchecked Sendable {
         confirmationToken: String
     ) async throws -> AirPlayConfiguration {
         let updates = try Self.encodeAirPlayUpdates(from: proposed)
-        try await acpClient.writeProperties(session: session, updates: updates, confirmationToken: confirmationToken)
-        return try await readAirPlayConfig(session: session)
+        let changedKeys = Set(changeSet.diffs.map(\.fieldKey))
+        let filtered = changedKeys.isEmpty ? updates : updates.filter { changedKeys.contains($0.key) }
+        guard !filtered.isEmpty else {
+            return proposed
+        }
+        try await acpClient.writeProperties(session: session, updates: filtered, confirmationToken: confirmationToken)
+        return proposed
     }
 }

@@ -267,4 +267,71 @@ struct ACPProtocolTests {
         #expect(ACPPropertyCatalog.formatValue(.string("example"), forKey: ACPPropertyKey.airPlayPassword) == "[REDACTED]")
         #expect(ACPPropertyCatalog.formatValue(.string(""), forKey: ACPPropertyKey.domainName) == "None")
     }
+
+    @Test("CFB0Encoder round-trips nested dictionaries, arrays, bools, uints, strings, and bytes")
+    func cfb0EncodeDecodeRoundTrip() throws {
+        let longBytes = Data((0..<260).map { UInt8($0 & 0xFF) })
+        let value: CFB0Value = .dictionary([
+            "function": .string("acpd.parseDirtyPlist"),
+            "inputs": .dictionary([
+                "allowMinimal": .bool(true),
+                "disabled": .bool(false),
+                "small": .uint(42),
+                "medium": .uint(0x8300),
+                "large": .uint(86_400),
+                "huge": .uint(0x1_0000_0005),
+                "shortBytes": .bytes(Data([1, 2, 3, 4])),
+                "longBytes": .bytes(longBytes),
+                "list": .array([.string("a"), .uint(2), .bool(true)])
+            ])
+        ])
+
+        let encoded = CFB0Encoder.encode(value)
+        #expect(CFB0Decoder.isCFB0(encoded))
+        let decoded = try CFB0Decoder.decode(encoded)
+        #expect(decoded == value)
+    }
+
+    @Test("SRPBigUInt modular exponentiation and ACPStreamCipher CTR round-trip")
+    func srpBigUIntAndStreamCipher() throws {
+        let g = SRPBigUInt(5)
+        let e = SRPBigUInt(117)
+        let m = SRPBigUInt(19)
+        #expect(g.modPow(e, modulus: m) == SRPBigUInt(1))
+
+        let bigA = SRPBigUInt(bigEndianBytes: Data(repeating: 0xAB, count: 16))
+        let bigMod = SRPBigUInt(bigEndianBytes: Data([0xFF] + Array(repeating: 0x00, count: 14) + [0xFB]))
+        let powed = bigA.modPow(SRPBigUInt(3), modulus: bigMod)
+        let manual = (((bigA * bigA).modulo(bigMod)) * bigA).modulo(bigMod)
+        #expect(powed == manual)
+
+        let key = Data(0..<16)
+        let iv = Data(16..<32)
+        let plaintext = Data("Example encrypted ACP payload for testing CTR mode.".utf8)
+        let encryptor = ACPStreamCipher(key: key, iv: iv)
+        let decryptor = ACPStreamCipher(key: key, iv: iv)
+        let ciphertext = try encryptor.crypt(plaintext)
+        #expect(ciphertext != plaintext)
+        let recovered = try decryptor.crypt(ciphertext)
+        #expect(recovered == plaintext)
+    }
+
+    @Test("dirtyPlistDictionary maps canonical AirPort settings to 7.8.1 drTY keys")
+    func dirtyPlistMapping() {
+        let dirty = TCPACPClient.dirtyPlistDictionary(from: [
+            ACPPropertyKey.airPlayEnabled: .bool(true),
+            ACPPropertyKey.airPlaySpeakerName: .string("Living Room"),
+            ACPPropertyKey.routerMode: .uint32(RouterMode.bridgeMode.rawValue),
+            ACPPropertyKey.dhcpLeaseMinutes: .uint32(1440),
+            ACPPropertyKey.natPMPEnabled: .bool(false),
+            ACPPropertyKey.internetMode: .string(InternetConnectionMethod.dhcp.rawValue)
+        ])
+
+        #expect(dirty["auRR"] == .bool(true))
+        #expect(dirty["auNN"] == .string("Living Room"))
+        #expect(dirty["bsRM"] == .uint(3))
+        #expect(dirty["dhLe"] == .uint(86_400))
+        #expect(dirty["naFl"] == .uint(0))
+        #expect(dirty["waCV"] == .uint(0x8300))
+    }
 }

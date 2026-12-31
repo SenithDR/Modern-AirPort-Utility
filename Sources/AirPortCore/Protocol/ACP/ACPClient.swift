@@ -28,6 +28,7 @@ public struct ACPSession: Sendable, Equatable {
     public let firmwareVersion: String
     public let macAddress: String?
     public let headerKey: Data
+    public let password: SecretValue?
     public let openedAt: Date
 
     public init(
@@ -38,6 +39,7 @@ public struct ACPSession: Sendable, Equatable {
         firmwareVersion: String,
         macAddress: String? = nil,
         headerKey: Data,
+        password: SecretValue? = nil,
         openedAt: Date = Date()
     ) {
         self.deviceId = deviceId
@@ -47,6 +49,7 @@ public struct ACPSession: Sendable, Equatable {
         self.firmwareVersion = firmwareVersion
         self.macAddress = macAddress
         self.headerKey = headerKey
+        self.password = password
         self.openedAt = openedAt
     }
 }
@@ -145,7 +148,8 @@ public final class TCPACPClient: ACPClient, @unchecked Sendable {
                 modelIdentifier: resolvedModel,
                 firmwareVersion: resolvedFirmware,
                 macAddress: resolvedMAC,
-                headerKey: headerKey
+                headerKey: headerKey,
+                password: password
             )
         } catch let userError as UserFacingError {
             throw userError
@@ -411,9 +415,94 @@ public final class TCPACPClient: ACPClient, @unchecked Sendable {
         return out
     }
 
-    /// Writes ONE property per TCP connection to avoid NetBSD ACPd unaligned-word crashes on multi-element writes.
+    /// Converts canonical `ACPPropertyKey` updates into native AirPort 7.8.1 `drTY` CFB0 values.
+    public static func dirtyPlistDictionary(from updates: [String: ACPPropertyValue]) -> [String: CFB0Value] {
+        var dirty: [String: CFB0Value] = [:]
+        for key in updates.keys.sorted() {
+            guard let value = updates[key] else { continue }
+            switch (key, value) {
+            case (ACPPropertyKey.routerMode, .uint32(let raw)):
+                switch raw {
+                case RouterMode.dhcpAndNAT.rawValue: dirty[ACPPropertyKey.baseStationRouterMode] = .uint(0)
+                case RouterMode.dhcpOnly.rawValue: dirty[ACPPropertyKey.baseStationRouterMode] = .uint(1)
+                case RouterMode.bridgeMode.rawValue: dirty[ACPPropertyKey.baseStationRouterMode] = .uint(3)
+                default: break
+                }
+            case (ACPPropertyKey.dhcpStart, .string(let s)):
+                dirty[ACPPropertyKey.dhcpRangeBegin] = .string(s)
+            case (ACPPropertyKey.dhcpLeaseMinutes, .uint32(let mins)):
+                dirty[ACPPropertyKey.dhcpLeaseSeconds] = .uint(UInt64(mins) * 60)
+            case (ACPPropertyKey.natPMPEnabled, .bool(let on)):
+                dirty[ACPPropertyKey.natFlags] = .uint(on ? 1 : 0)
+            case (ACPPropertyKey.internetMode, .string(let mode)):
+                switch mode {
+                case InternetConnectionMethod.dhcp.rawValue: dirty[ACPPropertyKey.wanConfigValue] = .uint(0x8300)
+                case InternetConnectionMethod.staticIP.rawValue: dirty[ACPPropertyKey.wanConfigValue] = .uint(0x8400)
+                case InternetConnectionMethod.pppoe.rawValue: dirty[ACPPropertyKey.wanConfigValue] = .uint(0x8900)
+                default: break
+                }
+            case (ACPPropertyKey.ipv4Address, .string(let s)):
+                dirty[ACPPropertyKey.wanIPv4Address] = .string(s)
+            case (ACPPropertyKey.subnetMask, .string(let s)):
+                dirty[ACPPropertyKey.wanSubnetMask] = .string(s)
+            case (ACPPropertyKey.routerAddress, .string(let s)):
+                dirty[ACPPropertyKey.wanRouterAddress] = .string(s)
+            case (ACPPropertyKey.domainName, .string(let s)):
+                dirty[ACPPropertyKey.wanDomainName] = .string(s)
+            case (ACPPropertyKey.dnsServers, .string(let csv)):
+                let servers = csv.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+                dirty[ACPPropertyKey.wanDNS1] = .string(servers.count > 0 ? servers[0] : "0.0.0.0")
+                dirty[ACPPropertyKey.wanDNS2] = .string(servers.count > 1 ? servers[1] : "0.0.0.0")
+            case (ACPPropertyKey.syslogServer, .string(let s)):
+                dirty[ACPPropertyKey.syslogClientIP] = .string(s.isEmpty ? "0.0.0.0" : s)
+            case (_, .bool(let b)):
+                dirty[key] = .bool(b)
+            case (_, .uint32(let u)):
+                dirty[key] = .uint(UInt64(u))
+            case (_, .int32(let i)):
+                dirty[key] = .uint(UInt64(bitPattern: Int64(i)))
+            case (_, .string(let s)):
+                dirty[key] = .string(s)
+            case (_, .data(let d)):
+                dirty[key] = .bytes(d)
+            }
+        }
+        return dirty
+    }
+
+    /// Applies updates via modern SRP-6a encrypted `acpd.parseDirtyPlist` + `acpd.setDirtyPlist` RPCs.
     public func writeProperties(session: ACPSession, updates: [String: ACPPropertyValue], confirmationToken: String) async throws {
         try await safetyGuard.validateAndConsume(token: confirmationToken, forDevice: session.deviceId, action: .applyConfiguration)
+        guard !updates.isEmpty else { return }
+
+        if let password = session.password {
+            let dirty = Self.dirtyPlistDictionary(from: updates)
+            guard !dirty.isEmpty else { return }
+            do {
+                try await ACPEncryptedTransport.authenticateAndSendDirtyPlist(
+                    host: session.host,
+                    port: session.port,
+                    password: password,
+                    headerKey: session.headerKey,
+                    dirtyPlist: dirty,
+                    timeoutSeconds: max(timeoutSeconds, 15.0)
+                )
+                return
+            } catch let userError as UserFacingError {
+                throw userError
+            } catch {
+                let err = UserFacingError.unexpected(operation: "saving configuration changes")
+                await errorLogStore.recordError(
+                    operation: "acp.setDirtyPlist",
+                    deviceIdentifier: session.deviceId,
+                    error: err,
+                    diagnosticDetail: "Encrypted ACP dirty-plist write failed: \(String(describing: error))"
+                )
+                throw err
+            }
+        }
+
+        // Legacy fallback when no SRP password is attached to the session.
         for key in updates.keys.sorted() {
             guard let value = updates[key] else { continue }
             let wireElement = ACPWireElement(name: key, flags: 0, data: value.toWireBytes(forKey: key)).encode()

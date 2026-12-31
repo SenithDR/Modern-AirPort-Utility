@@ -21,6 +21,7 @@ public enum ACPCommand: UInt32, Sendable, Equatable {
     case getProperty = 0x14
     case setProperty = 0x15
     case rpc = 0x19
+    case auth = 0x1A
 }
 
 public enum ACPProtocolError: Error, Sendable, Equatable {

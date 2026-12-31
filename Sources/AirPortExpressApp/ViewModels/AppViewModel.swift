@@ -346,6 +346,7 @@ public final class AppViewModel {
                     firmwareVersion: session.firmwareVersion,
                     macAddress: session.macAddress,
                     headerKey: session.headerKey,
+                    password: session.password,
                     openedAt: session.openedAt
                 )
             } else {
@@ -637,13 +638,29 @@ public final class AppViewModel {
             if case .restoreDefaults = kind {
                 return
             }
-            let props = try await acpClient.readProperties(session: session)
-            activeSnapshot = DeviceConfigurationSnapshot(
-                deviceId: session.deviceId,
-                snapshotVersion: UUID().uuidString,
-                properties: props,
-                connectionPathIsWireless: activeSnapshot?.connectionPathIsWireless ?? false
-            )
+            var refreshedProps: [String: ACPPropertyValue]?
+            for attempt in 0..<3 {
+                if attempt > 0 {
+                    try? await Task.sleep(nanoseconds: 1_500_000_000)
+                }
+                if let props = try? await acpClient.readProperties(session: session) {
+                    refreshedProps = props
+                    break
+                }
+            }
+            if let props = refreshedProps {
+                activeSnapshot = DeviceConfigurationSnapshot(
+                    deviceId: session.deviceId,
+                    snapshotVersion: UUID().uuidString,
+                    properties: props,
+                    connectionPathIsWireless: activeSnapshot?.connectionPathIsWireless ?? false
+                )
+                airPlayConfig = DefaultAirPlayService.decodeAirPlayConfig(from: props)
+                coreConfig = DefaultConfigurationService.decodeCoreConfig(from: props)
+                advancedConfig = DefaultAdvancedConfigurationService.decodeAdvancedConfig(from: props)
+            } else {
+                statusMessage = "Settings saved. Base station is applying changes..."
+            }
         } catch let err as UserFacingError {
             activeError = err
             await errorLogStore.recordError(
