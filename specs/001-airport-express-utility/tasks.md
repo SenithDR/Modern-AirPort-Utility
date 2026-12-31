@@ -35,10 +35,10 @@ description: "Task list for AirPort Express & AirPort Utility Replacement"
 
 **Purpose**: Initialize the Swift 6.4 multi-target package workspace, packaging helper, and sanitized fixtures
 
-- [ ] T001 Create Swift Package Manager manifest defining Swift 6.4 targets `AirPortCore`, `AirPortExpressApp` (macOS 26+), `AirPortWebServer`, `AirPortCLI`, `AirPortCoreTests`, and `AirPortWebServerTests` with zero private Apple frameworks in `Package.swift`
-- [ ] T002 Create source and test directory layout under `Sources/AirPortCore/`, `Sources/AirPortExpressApp/`, `Sources/AirPortWebServer/`, `Sources/AirPortCLI/`, `Tests/AirPortCoreTests/`, and `Tests/AirPortWebServerTests/`
-- [ ] T003 [P] Create macOS Apple Silicon `.app` packaging script in `Scripts/bundle-macos-app.sh`
-- [ ] T004 [P] Create sanitized binary ACP and backup test fixtures (zero credentials) in `Tests/AirPortCoreTests/Fixtures/`
+- [X] T001 Create Swift Package Manager manifest defining Swift 6.4 targets `AirPortCore`, `AirPortExpressApp` (macOS 26+), `AirPortWebServer`, `AirPortCLI`, `AirPortCoreTests`, and `AirPortWebServerTests` with zero private Apple frameworks in `Package.swift`
+- [X] T002 Create source and test directory layout under `Sources/AirPortCore/`, `Sources/AirPortExpressApp/`, `Sources/AirPortWebServer/`, `Sources/AirPortCLI/`, `Tests/AirPortCoreTests/`, and `Tests/AirPortWebServerTests/`
+- [X] T003 [P] Create macOS Apple Silicon `.app` packaging script in `Scripts/bundle-macos-app.sh`
+- [X] T004 [P] Create sanitized binary ACP and backup test fixtures (zero credentials) in `Tests/AirPortCoreTests/Fixtures/`
 
 ---
 
@@ -48,16 +48,16 @@ description: "Task list for AirPort Express & AirPort Utility Replacement"
 
 **CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T005 [P] Implement `SecretValue` redaction wrapper and `UserFacingError` plain-language error catalog (zero emojis, actionable `nextStep`) in `Sources/AirPortCore/Models/Errors.swift`
-- [ ] T006 [P] Implement error-only `ErrorLogStore` with mandatory secret redaction, 14-day retention (`maxAgeDays = 14`), and 10 MB total storage cap (`maxTotalBytes = 10_485_760`) pruning in `Sources/AirPortCore/Logging/ErrorLogStore.swift`
-- [ ] T007 [P] Write unit tests for error-only policy, secret redaction, and 14-day/10 MB pruning in `Tests/AirPortCoreTests/LoggingTests/ErrorLogStoreTests.swift`
-- [ ] T008 [P] Implement `CredentialStore` protocol and session-only `InMemoryCredentialStore` in `Sources/AirPortCore/Storage/CredentialStore.swift`
-- [ ] T009 [P] Implement macOS `KeychainCredentialStore` (`Security.framework`, opt-in per device) in `Sources/AirPortCore/Storage/KeychainCredentialStore.swift`
-- [ ] T010 Implement clean-room ACP binary packet framing (`acpp` header, version, command IDs, lengths) in `Sources/AirPortCore/Protocol/ACP/ACPPacket.swift`
-- [ ] T011 Implement clean-room ACP session authentication and key-derived payload crypto in `Sources/AirPortCore/Protocol/ACP/ACPCrypto.swift`
-- [ ] T012 Implement ACP 4-character typed property dictionary encoder/decoder and TCP port 5009 `ACPClient` in `Sources/AirPortCore/Protocol/ACP/ACPPropertyCodec.swift` and `Sources/AirPortCore/Protocol/ACP/ACPClient.swift`
-- [ ] T013 [P] Write deterministic ACP framing, crypto, property codec, and unsupported legacy pre-7.x 802.11g model detection tests against sanitized fixtures in `Tests/AirPortCoreTests/ProtocolTests/ACPProtocolTests.swift`
-- [ ] T014 Implement `SafetyGuard` (field-level diff preview, self-lockout detection, single-use short-lived confirmation tokens, snapshot version conflict check) in `Sources/AirPortCore/Safety/SafetyGuard.swift` and unit tests (including concurrent-edit snapshot version conflict rejection) in `Tests/AirPortCoreTests/SafetyTests/SafetyGuardTests.swift`
+- [X] T005 [P] Implement `SecretValue` redaction wrapper and `UserFacingError` plain-language error catalog (zero emojis, actionable `nextStep`) in `Sources/AirPortCore/Models/Errors.swift`
+- [X] T006 [P] Implement error-only `ErrorLogStore` with mandatory secret redaction, 14-day retention (`maxAgeDays = 14`), and 10 MB total storage cap (`maxTotalBytes = 10_485_760`) pruning in `Sources/AirPortCore/Logging/ErrorLogStore.swift`
+- [X] T007 [P] Write unit tests for error-only policy, secret redaction, and 14-day/10 MB pruning in `Tests/AirPortCoreTests/LoggingTests/ErrorLogStoreTests.swift`
+- [X] T008 [P] Implement `CredentialStore` protocol and session-only `InMemoryCredentialStore` in `Sources/AirPortCore/Storage/CredentialStore.swift`
+- [X] T009 [P] Implement macOS `KeychainCredentialStore` (`Security.framework`, opt-in per device) in `Sources/AirPortCore/Storage/KeychainCredentialStore.swift`
+- [X] T010 Implement clean-room ACP binary packet framing (`acpp` header, version, command IDs, lengths) in `Sources/AirPortCore/Protocol/ACP/ACPPacket.swift`
+- [X] T011 Implement clean-room ACP session authentication and key-derived payload crypto in `Sources/AirPortCore/Protocol/ACP/ACPCrypto.swift`
+- [X] T012 Implement ACP 4-character typed property dictionary encoder/decoder and TCP port 5009 `ACPClient` in `Sources/AirPortCore/Protocol/ACP/ACPPropertyCodec.swift` and `Sources/AirPortCore/Protocol/ACP/ACPClient.swift`
+- [X] T013 [P] Write deterministic ACP framing, crypto, property codec, and unsupported legacy pre-7.x 802.11g model detection tests against sanitized fixtures in `Tests/AirPortCoreTests/ProtocolTests/ACPProtocolTests.swift`
+- [X] T014 Implement `SafetyGuard` (field-level diff preview, self-lockout detection, single-use short-lived confirmation tokens, snapshot version conflict check) in `Sources/AirPortCore/Safety/SafetyGuard.swift` and unit tests (including concurrent-edit snapshot version conflict rejection) in `Tests/AirPortCoreTests/SafetyTests/SafetyGuardTests.swift`
 
 **Checkpoint**: Shared core foundation ready; user story implementation can begin
 
