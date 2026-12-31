@@ -35,12 +35,13 @@ struct ACPProtocolTests {
         }
     }
 
-    @Test("Wire element stream decodes until zero terminator")
+    @Test("Wire element stream decodes until zero terminator even on sliced Data")
     func wireElementStreamDecode() {
-        var stream = Data()
+        var stream = Data(repeating: 0xAA, count: ACPPacket.headerSize)
         stream.append(ACPWireElement(name: ACPPropertyKey.baseStationName, data: Data("Sky Lounge APE\0".utf8)).encode())
         stream.append(ACPWireElement(name: ACPPropertyKey.modelCode, data: Data([0, 0, 0, 115])).encode())
         stream.append(ACPWireElement(name: "\0\0\0\0", data: Data()).encode())
+        stream.removeFirst(ACPPacket.headerSize) // Simulate non-zero startIndex Data slice
 
         let decoded = ACPWireElement.decodeStream(stream)
         #expect(decoded.count == 2)

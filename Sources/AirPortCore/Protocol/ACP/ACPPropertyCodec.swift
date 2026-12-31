@@ -220,10 +220,11 @@ public struct ACPWireElement: Sendable, Equatable {
     }
 
     /// Parses a complete sequence of wire elements from a reply buffer until the `\0\0\0\0` end marker.
-    public static func decodeStream(_ data: Data) -> [ACPWireElement] {
+    public static func decodeStream(_ rawData: Data) -> [ACPWireElement] {
+        let data = Data(rawData)
         var elements: [ACPWireElement] = []
-        var offset = 0
-        while offset + Self.headerSize <= data.count {
+        var offset = data.startIndex
+        while offset + Self.headerSize <= data.endIndex {
             let nameBytes = Array(data[offset..<(offset + 4)])
             let flags = (UInt32(data[offset + 4]) << 24) | (UInt32(data[offset + 5]) << 16) | (UInt32(data[offset + 6]) << 8) | UInt32(data[offset + 7])
             let size = Int((UInt32(data[offset + 8]) << 24) | (UInt32(data[offset + 9]) << 16) | (UInt32(data[offset + 10]) << 8) | UInt32(data[offset + 11]))
@@ -232,7 +233,7 @@ public struct ACPWireElement: Sendable, Equatable {
             if nameBytes == [0, 0, 0, 0] {
                 break
             }
-            guard offset + size <= data.count else {
+            guard offset + size <= data.endIndex else {
                 break
             }
             let payload = Data(data[offset..<(offset + size)])

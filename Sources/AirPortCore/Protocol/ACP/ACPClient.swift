@@ -265,7 +265,7 @@ public final class TCPACPClient: ACPClient, @unchecked Sendable {
                         state.headerParsed = true
                         state.errorCode = hdr.errorCode
                         state.expectedBodySize = hdr.bodySize
-                        state.buffer.removeFirst(ACPPacket.headerSize)
+                        state.buffer = Data(state.buffer.dropFirst(ACPPacket.headerSize))
                         if hdr.errorCode != 0 {
                             state.finish {
                                 connection.cancel()
