@@ -1,0 +1,32 @@
+# Local reference Apple app bundle (NEVER commit)
+AirPort Utility.app/
+*.app/
+
+# macOS & OS artifacts
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+
+# Packet captures, backups, and sensitive local files
+*.pcap
+*.pcapng
+*.baseconfig
+*.baseparams
+.env
+.env.*
+*.log
+
+# Build & tooling outputs
+.build/
+.swiftpm/
+DerivedData/
+build/
+dist/
+out/
+node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
