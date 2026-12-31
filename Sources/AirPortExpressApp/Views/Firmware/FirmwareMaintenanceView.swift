@@ -166,7 +166,7 @@ public struct FirmwareMaintenanceView: View {
                     HStack {
                         Spacer()
                         Button("Install Verified Firmware", action: onFlashConfirmed)
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.glassProminent)
                             .tint(.red)
                             .disabled(
                                 !isAuthenticated ||
@@ -174,7 +174,6 @@ public struct FirmwareMaintenanceView: View {
                                 !(verification?.isModelCompatible ?? false) ||
                                 !(verification?.isIntegrityVerified ?? false)
                             )
-                            .glassEffect(.regular.interactive(), in: .capsule)
                     }
                 }
             }

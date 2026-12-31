@@ -63,9 +63,8 @@ public struct NetworkSettingsView: View {
                     HStack {
                         Spacer()
                         Button("Review Changes", action: onReviewChanges)
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.glassProminent)
                             .disabled(!isAuthenticated)
-                            .glassEffect(.regular.interactive(), in: .capsule)
                     }
                 }
             }

@@ -76,9 +76,8 @@ public struct WirelessSettingsView: View {
                             config.passphrase = passphraseText.isEmpty ? nil : SecretValue(passphraseText)
                             onReviewChanges()
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.glassProminent)
                         .disabled(!isAuthenticated)
-                        .glassEffect(.regular.interactive(), in: .capsule)
                     }
                 }
             }

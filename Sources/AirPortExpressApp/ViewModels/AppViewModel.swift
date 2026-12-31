@@ -412,14 +412,15 @@ public final class AppViewModel {
 
     public func stageAirPlayUpdate(_ proposed: AirPlayConfiguration) async {
         activeError = nil
+        statusMessage = nil
         guard let snapshot = activeSnapshot else {
-            activeError = UserFacingError.invalidInput(field: "Session", reason: "Connect and authenticate with this base station before saving changes.")
+            activeError = UserFacingError.invalidInput(field: "Session", reason: "Connect and authenticate with this base station before reviewing changes.")
             return
         }
         do {
             let changeSet = try await airPlayService.stageAirPlayUpdate(current: snapshot, proposed: proposed)
             if changeSet.diffs.isEmpty {
-                statusMessage = "No AirPlay settings changed."
+                statusMessage = "No AirPlay settings have changed."
                 return
             }
             pendingActionKind = .airPlay(proposed)
@@ -433,11 +434,27 @@ public final class AppViewModel {
 
     public func stageCoreConfigUpdate() async {
         activeError = nil
-        guard let snapshot = activeSnapshot else { return }
+        statusMessage = nil
+        guard let snapshot = activeSnapshot else {
+            activeError = UserFacingError.invalidInput(field: "Session", reason: "Connect and authenticate with this base station before reviewing changes.")
+            return
+        }
         do {
             let changeSet = try await configService.stageCoreUpdate(current: snapshot, proposed: coreConfig)
             if changeSet.diffs.isEmpty {
-                statusMessage = "No configuration settings changed."
+                if let session = activeSession {
+                    if !coreConfig.baseStation.rememberPasswordInOSStore {
+                        try? credentialStore.delete(forDevice: session.deviceId, kind: .baseStation)
+                        if let mac = session.macAddress {
+                            try? credentialStore.delete(forDevice: mac, kind: .baseStation)
+                        }
+                        try? credentialStore.delete(forDevice: session.host, kind: .baseStation)
+                        knownDeviceStore.removeRememberedHost(forDeviceID: session.deviceId)
+                        statusMessage = "Removed the saved Keychain password for this device."
+                        return
+                    }
+                }
+                statusMessage = "No settings have changed since the last read."
                 return
             }
             pendingActionKind = .coreConfig
@@ -451,11 +468,15 @@ public final class AppViewModel {
 
     public func stageAdvancedConfigUpdate() async {
         activeError = nil
-        guard let snapshot = activeSnapshot else { return }
+        statusMessage = nil
+        guard let snapshot = activeSnapshot else {
+            activeError = UserFacingError.invalidInput(field: "Session", reason: "Connect and authenticate with this base station before reviewing changes.")
+            return
+        }
         do {
             let changeSet = try await advancedService.stageAdvancedUpdate(current: snapshot, proposed: advancedConfig)
             if changeSet.diffs.isEmpty {
-                statusMessage = "No advanced settings changed."
+                statusMessage = "No advanced settings have changed since the last read."
                 return
             }
             pendingActionKind = .advancedConfig

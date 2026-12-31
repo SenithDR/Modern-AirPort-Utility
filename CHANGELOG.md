@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- **Prominent Button Shape Consistency (`AirPortExpressApp`)**: Replaced mixed `.buttonStyle(.borderedProminent)` + `.glassEffect(.regular.interactive(), in: .capsule)` modifiers with native `.buttonStyle(.glassProminent)` so primary action buttons maintain a consistent shape at rest and when pressed.
+- **Review Changes Status Feedback (`AirPortExpressApp`)**: Added a dismissible status banner to `MainContentView`, replaced silent returns when unauthenticated with explicit user-facing errors, surfaced clear feedback when no settings have changed, and handled disabling Keychain persistence directly from Base Station settings.
 - **Bridge Mode, Time Zone, and IPv6 Extraction (`AirPortCore`)**: Fixed AirPort 7.8.1 Router Mode detection to derive Bridge Mode, DHCP Only, and DHCP and NAT from `Prof` `raNA`/`raDS` flags instead of relying solely on `raTr`, extracted `timz.zoneName` into Base Station time zone, and extracted IPv6 mode from `6cfg`/`6aut`.
 - **Readable Review Changes Diff (`AirPortCore`, `AirPortExpressApp`)**: Updated `stageCoreUpdate` and `stageAdvancedUpdate` to emit only genuinely modified fields (eliminating spurious `inDM`/`inDN`/`inV6` diffs), added human-readable field labels and formatted enum/unit values via `ACPPropertyCatalog`, and hid the empty diff list for maintenance actions.
 - **Raw Property Inspector Descriptions (`AirPortCore`, `AirPortExpressApp`)**: Added plain-English labels, descriptions, and formatted values for all known ACP property keys in the Advanced Options inspector.

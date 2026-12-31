@@ -59,9 +59,8 @@ public struct ConfigureOtherSheet: View {
                         }
                     }
                     .keyboardShortcut(.defaultAction)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.glassProminent)
                     .disabled(host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isLoading)
-                    .glassEffect(.regular.interactive(), in: .capsule)
                 }
             }
         }

@@ -126,9 +126,8 @@ public struct AirPlaySettingsView: View {
                         Button("Review Changes") {
                             submitDraft()
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.glassProminent)
                         .disabled(!isAuthenticated)
-                        .glassEffect(.regular.interactive(), in: .capsule)
                     }
                 }
             }

@@ -78,9 +78,8 @@ public struct BaseStationSettingsView: View {
                             config.newPassword = newPasswordText.isEmpty ? nil : SecretValue(newPasswordText)
                             onReviewChanges()
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.glassProminent)
                         .disabled(!isAuthenticated)
-                        .glassEffect(.regular.interactive(), in: .capsule)
                     }
                 }
             }

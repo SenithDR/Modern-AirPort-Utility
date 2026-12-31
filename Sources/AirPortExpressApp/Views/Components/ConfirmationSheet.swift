@@ -86,8 +86,7 @@ public struct ConfirmationSheet: View {
                         .keyboardShortcut(.cancelAction)
                     Button("Confirm and Apply", action: onConfirm)
                         .keyboardShortcut(.defaultAction)
-                        .buttonStyle(.borderedProminent)
-                        .glassEffect(.regular.interactive(), in: .capsule)
+                        .buttonStyle(.glassProminent)
                 }
             }
         }

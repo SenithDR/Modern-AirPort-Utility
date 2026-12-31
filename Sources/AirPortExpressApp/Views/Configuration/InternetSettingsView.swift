@@ -68,9 +68,8 @@ public struct InternetSettingsView: View {
                             config.dnsServers = dnsText.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
                             onReviewChanges()
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.glassProminent)
                         .disabled(!isAuthenticated)
-                        .glassEffect(.regular.interactive(), in: .capsule)
                     }
                 }
             }

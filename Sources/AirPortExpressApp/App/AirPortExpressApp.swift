@@ -54,6 +54,31 @@ struct MainContentView: View {
                     .padding(.top, 12)
                 }
 
+                if let status = viewModel.statusMessage, !status.isEmpty {
+                    HStack(spacing: 10) {
+                        Image(systemName: "info.circle")
+                            .foregroundStyle(.secondary)
+                        Text(status)
+                            .font(.subheadline)
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        Button {
+                            viewModel.statusMessage = nil
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Dismiss status message")
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .padding(.horizontal, 18)
+                    .padding(.top, 10)
+                }
+
                 if let station = viewModel.selectedDevice {
                     detailWorkspace(for: station)
                 } else {
