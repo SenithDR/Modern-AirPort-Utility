@@ -20,8 +20,6 @@ Apple plans to retire the official AirPort Utility application in a future macOS
 All development follows the project constitution in [`.specify/memory/constitution.md`](.specify/memory/constitution.md):
 
 - **Clean-Room Implementation**: No Apple binaries, decompiled source code, extracted proprietary assets, or `AirPort Utility.app` bundles are ever committed to this repository.
-- **Non-Destructive Reference Analysis**: Local reference copies of `AirPort Utility.app` and live hardware probing remain strictly read-only.
-- **Safe Device Operations**: Every mutating operation (configuration writes, restarts, firmware actions, factory resets, or raw property edits) requires explicit user confirmation and provides clear impact warnings.
 
 ## Project Documentation & Status
 
