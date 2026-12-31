@@ -239,7 +239,7 @@ public actor DefaultSafetyGuard: SafetyGuard {
     }
 
     private func sectionName(for key: String) -> String {
-        if key.hasPrefix("ra") || key == ACPPropertyKey.homeKitManaged { return "AirPlay" }
+        if key.hasPrefix("au") || key == ACPPropertyKey.airPlayOverWAN || key == ACPPropertyKey.homeKitManaged { return "AirPlay" }
         if key.hasPrefix("wi") { return "Wireless" }
         if key.hasPrefix("in") { return "Internet" }
         if key.hasPrefix("nt") || key.hasPrefix("dh") { return "Network" }

@@ -35,9 +35,9 @@ enum SanitizedFixtures {
         <string>7.8.1</string>
         <key>syAP</key>
         <integer>115</integer>
-        <key>raNm</key>
+        <key>auNN</key>
         <string>Sky Lounge</string>
-        <key>raEn</key>
+        <key>auRR</key>
         <true/>
     </dict>
     </plist>

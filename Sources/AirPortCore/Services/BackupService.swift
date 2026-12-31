@@ -156,7 +156,7 @@ public final class DefaultBackupService: BackupService, @unchecked Sendable {
     }
 
     public static func section(for key: String) -> BackupSection? {
-        if key.hasPrefix("ra") || key == ACPPropertyKey.homeKitManaged { return .airPlay }
+        if key.hasPrefix("au") || key == ACPPropertyKey.airPlayOverWAN || key == ACPPropertyKey.homeKitManaged { return .airPlay }
         if key.hasPrefix("wi") { return .wireless }
         if key.hasPrefix("in") { return .internet }
         if key.hasPrefix("nt") || key.hasPrefix("dh") { return .network }

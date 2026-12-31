@@ -16,10 +16,10 @@ public enum ACPPropertyKey {
     public static let diagnosticsEnabled = "syDG"
 
     // AirPlay / AirPlay 2
-    public static let airPlayEnabled = "raEn"
-    public static let airPlaySpeakerName = "raNm"
-    public static let airPlayPassword = "raPW"
-    public static let airPlayOverWAN = "raWN"
+    public static let airPlayEnabled = "auRR"
+    public static let airPlaySpeakerName = "auNN"
+    public static let airPlayPassword = "auNP"
+    public static let airPlayOverWAN = "aWan"
     public static let homeKitManaged = "hkSt"
 
     // Wireless
@@ -81,7 +81,7 @@ public enum ACPPropertyKey {
     /// Standard read-only property list queried during AirPort Express inspection.
     public static let standardReadKeys: [String] = [
         baseStationName, modelCode, firmwareVersion, wanMAC, uptime,
-        airPlayEnabled, airPlaySpeakerName, airPlayOverWAN,
+        airPlayEnabled, airPlaySpeakerName, airPlayPassword, airPlayOverWAN,
         wirelessMode, wirelessSSID, routerMode,
         snmpCommunity, syslogServer
     ]
