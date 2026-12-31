@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- **Post-Apply Device Selection, Auth State & Toolbar Sizing (`AirPortCore`, `AirPortExpressApp`)**: Added non-destructive `AirPortBaseStation.mergeDiscovered` so transient Bonjour drops after applying changes no longer deselect the active device or drop its authenticated session, matched authentication state by device ID, MAC, or host, refreshed the sidebar device entry immediately after saving, and stabilized the toolbar segmented picker width.
+
 ## [1.0.0-alpha] - 2027-01-01
 
 ### Fixed

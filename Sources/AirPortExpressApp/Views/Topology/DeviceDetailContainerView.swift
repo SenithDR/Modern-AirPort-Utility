@@ -11,7 +11,7 @@ public struct DeviceDetailContainerView: View {
     }
 
     public var body: some View {
-        let isAuthed = viewModel.activeSession?.deviceId == station.id
+        let isAuthed = viewModel.isAuthenticated(for: station)
 
         VStack(spacing: 0) {
             switch viewModel.selectedTab {

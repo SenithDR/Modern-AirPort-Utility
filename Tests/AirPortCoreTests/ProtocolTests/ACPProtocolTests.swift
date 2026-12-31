@@ -334,4 +334,50 @@ struct ACPProtocolTests {
         #expect(dirty["naFl"] == .uint(0))
         #expect(dirty["waCV"] == .uint(0x8300))
     }
+
+    @Test("mergeDiscovered preserves active authenticated device during transient Bonjour drop")
+    func mergeDiscoveredPreservesActiveDevice() {
+        let active = AirPortBaseStation(
+            id: "00:11:22:33:44:55",
+            name: "Example Base Station",
+            modelIdentifier: "AirPort10,115",
+            ipAddress: "10.0.1.50",
+            hostname: "example-base-station.local.",
+            macAddress: "00:11:22:33:44:55",
+            firmwareVersion: "7.8.1",
+            airPlaySpeakerName: "Example Speaker"
+        )
+
+        let afterEmptyUpdate = AirPortBaseStation.mergeDiscovered(
+            [],
+            existing: [active],
+            activeDeviceId: active.id,
+            activeMAC: active.macAddress,
+            activeHost: active.ipAddress
+        )
+        #expect(afterEmptyUpdate.count == 1)
+        #expect(afterEmptyUpdate[0].id == "00:11:22:33:44:55")
+        #expect(afterEmptyUpdate[0].ipAddress == "10.0.1.50")
+
+        let rediscovered = AirPortBaseStation(
+            id: "00:11:22:33:44:55",
+            name: "Example Base Station",
+            modelIdentifier: "AirPort10,115",
+            ipAddress: "example-base-station.local.",
+            hostname: "example-base-station.local.",
+            macAddress: "00:11:22:33:44:55",
+            firmwareVersion: "7.8.1",
+            airPlaySpeakerName: "Updated Speaker"
+        )
+        let afterRediscovery = AirPortBaseStation.mergeDiscovered(
+            [rediscovered],
+            existing: [active],
+            activeDeviceId: active.id,
+            activeMAC: active.macAddress,
+            activeHost: active.ipAddress
+        )
+        #expect(afterRediscovery.count == 1)
+        #expect(afterRediscovery[0].ipAddress == "10.0.1.50")
+        #expect(afterRediscovery[0].airPlaySpeakerName == "Updated Speaker")
+    }
 }

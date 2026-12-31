@@ -122,6 +122,19 @@ public final class AppViewModel {
         devices.first { $0.id == selectedDeviceID }
     }
 
+    public func isAuthenticated(for station: AirPortBaseStation) -> Bool {
+        guard let session = activeSession else { return false }
+        if session.deviceId == station.id { return true }
+        if let sMAC = session.macAddress.flatMap({ AirPortBaseStation.normalizeMAC($0) }),
+           let dMAC = station.macAddress.flatMap({ AirPortBaseStation.normalizeMAC($0) }),
+           sMAC == dMAC {
+            return true
+        }
+        if session.host == station.ipAddress { return true }
+        if let host = station.hostname, session.host == host { return true }
+        return false
+    }
+
     public func preferredHost(for station: AirPortBaseStation?) -> String {
         guard let station else { return "" }
         if let known = knownDeviceStore.host(forDeviceID: station.id), !known.isEmpty {
@@ -213,14 +226,23 @@ public final class AppViewModel {
                 await self.attemptRememberedAutoConnectIfNeeded()
             }
             for await found in self.discoveryService.discoverBaseStations() {
-                self.devices = found
-                if self.selectedDeviceID == nil, let first = found.first {
+                let merged = AirPortBaseStation.mergeDiscovered(
+                    found,
+                    existing: self.devices,
+                    activeDeviceId: self.activeSession?.deviceId,
+                    activeMAC: self.activeSession?.macAddress,
+                    activeHost: self.activeSession?.host
+                )
+                self.devices = merged
+                if let currentID = self.selectedDeviceID, !merged.contains(where: { $0.id == currentID }) {
+                    self.selectedDeviceID = merged.first?.id
+                } else if self.selectedDeviceID == nil, let first = merged.first {
                     self.selectedDeviceID = first.id
                 }
-                if let selected = self.selectedDevice, self.activeSession?.deviceId != selected.id {
+                if let selected = self.selectedDevice, !self.isAuthenticated(for: selected) {
                     await self.autoAuthenticateIfPossible(for: selected)
                 }
-                let alerts = await self.backgroundMonitor.evaluate(stations: found)
+                let alerts = await self.backgroundMonitor.evaluate(stations: merged)
                 if let firstAlert = alerts.first {
                     self.statusMessage = firstAlert
                 }
@@ -658,6 +680,24 @@ public final class AppViewModel {
                 airPlayConfig = DefaultAirPlayService.decodeAirPlayConfig(from: props)
                 coreConfig = DefaultConfigurationService.decodeCoreConfig(from: props)
                 advancedConfig = DefaultAdvancedConfigurationService.decodeAdvancedConfig(from: props)
+                if let idx = devices.firstIndex(where: { isAuthenticated(for: $0) }) {
+                    let existing = devices[idx]
+                    let updatedName = coreConfig.baseStation.name.isEmpty ? existing.name : coreConfig.baseStation.name
+                    let updatedSpeaker = airPlayConfig.speakerName.isEmpty ? existing.airPlaySpeakerName : airPlayConfig.speakerName
+                    devices[idx] = AirPortBaseStation(
+                        id: existing.id,
+                        name: updatedName,
+                        modelIdentifier: existing.modelIdentifier,
+                        ipAddress: existing.ipAddress,
+                        hostname: existing.hostname,
+                        macAddress: existing.macAddress,
+                        firmwareVersion: existing.firmwareVersion,
+                        airPlaySpeakerName: updatedSpeaker,
+                        connectionPath: existing.connectionPath,
+                        warnings: existing.warnings,
+                        isHomeKitManaged: existing.isHomeKitManaged
+                    )
+                }
             } else {
                 statusMessage = "Settings saved. Base station is applying changes..."
             }

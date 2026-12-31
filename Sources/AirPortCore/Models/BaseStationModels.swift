@@ -220,4 +220,61 @@ public struct AirPortBaseStation: Sendable, Equatable, Codable, Identifiable {
         }
         return pairs.joined(separator: ":")
     }
+
+    /// Merges Bonjour discovery updates without dropping the active authenticated device
+    /// or losing its canonical ID, direct IP, or session metadata during brief service restarts.
+    public static func mergeDiscovered(
+        _ discovered: [AirPortBaseStation],
+        existing: [AirPortBaseStation],
+        activeDeviceId: String?,
+        activeMAC: String?,
+        activeHost: String?
+    ) -> [AirPortBaseStation] {
+        var result: [AirPortBaseStation] = []
+        var matchedExistingIDs: Set<String> = []
+        let normalizedActiveMAC = activeMAC.flatMap { normalizeMAC($0) }
+
+        for found in discovered {
+            let match = existing.first { item in
+                item.id == found.id ||
+                (item.macAddress != nil && item.macAddress == found.macAddress) ||
+                item.ipAddress == found.ipAddress ||
+                (item.hostname != nil && item.hostname == found.hostname)
+            }
+            if let match {
+                matchedExistingIDs.insert(match.id)
+                let preferExistingIP = (match.id == activeDeviceId) || (match.ipAddress == activeHost)
+                result.append(AirPortBaseStation(
+                    id: match.id,
+                    name: found.name,
+                    modelIdentifier: found.modelIdentifier,
+                    ipAddress: preferExistingIP ? match.ipAddress : found.ipAddress,
+                    hostname: found.hostname ?? match.hostname,
+                    macAddress: found.macAddress ?? match.macAddress,
+                    firmwareVersion: found.firmwareVersion,
+                    airPlaySpeakerName: found.airPlaySpeakerName ?? match.airPlaySpeakerName,
+                    connectionPath: found.connectionPath != .unknown ? found.connectionPath : match.connectionPath,
+                    warnings: found.warnings.isEmpty ? match.warnings : found.warnings,
+                    isHomeKitManaged: found.isHomeKitManaged || match.isHomeKitManaged,
+                    lastSeenAt: found.lastSeenAt
+                ))
+            } else {
+                result.append(found)
+            }
+        }
+
+        // Keep the active authenticated device visible if Bonjour briefly drops it during reload.
+        if activeDeviceId != nil || normalizedActiveMAC != nil || activeHost != nil {
+            for item in existing where !matchedExistingIDs.contains(item.id) {
+                let isActive = (activeDeviceId != nil && item.id == activeDeviceId) ||
+                    (normalizedActiveMAC != nil && item.macAddress == normalizedActiveMAC) ||
+                    (activeHost != nil && (item.ipAddress == activeHost || item.hostname == activeHost))
+                if isActive {
+                    result.append(item)
+                }
+            }
+        }
+
+        return result.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
 }

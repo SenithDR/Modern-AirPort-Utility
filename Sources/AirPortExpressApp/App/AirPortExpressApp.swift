@@ -91,15 +91,15 @@ struct MainContentView: View {
             }
             .toolbar {
                 ToolbarItemGroup(placement: .automatic) {
-                    GlassEffectContainer(spacing: 8) {
-                        Picker("Section", selection: $viewModel.selectedTab) {
-                            ForEach(visibleTabs(for: viewModel.selectedDevice)) { tab in
-                                Label(tab.rawValue, systemImage: tab.systemImage)
-                                    .tag(tab)
-                            }
+                    Picker("Section", selection: $viewModel.selectedTab) {
+                        ForEach(visibleTabs(for: viewModel.selectedDevice)) { tab in
+                            Label(tab.rawValue, systemImage: tab.systemImage)
+                                .tag(tab)
                         }
-                        .pickerStyle(.segmented)
                     }
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                    .disabled(viewModel.selectedDevice == nil)
                 }
             }
         }
@@ -149,7 +149,7 @@ struct MainContentView: View {
     }
 
     private func visibleTabs(for station: AirPortBaseStation?) -> [DetailTab] {
-        guard let station else { return [.summary, .airPlay] }
+        guard let station else { return DetailTab.allCases }
         var tabs: [DetailTab] = [.summary]
         if station.capabilities.supportsAirPlay {
             tabs.append(.airPlay)
