@@ -8,6 +8,16 @@
 
 **Input**: User description: "1. Search for all the features available in the airport utility. 2. Main focus for now is Airport Express config and AirPlay config. 3. I have an Airport Express 2 A1392 conntect and online at 30.128 ip. 4. Found exsting 2 projects on this a. https://github.com/jackhumphries/airport-utility b. https://github.com/tdsojohn/airport-express-tools 5. Try to make it support not only MacOs but also Linux and Windows maybe even as a password protected webui so itll work across the network. 6. When making the app avoid use of emojis and keep it 100% professional. Keep error messages on the front end user friendly while logging in the backend in detail for debugging. (clear them periodically to avoid taking space; log only errors); Follow-up: Not only the error messages must be user-friendly; the UI itself must be very user-friendly and straightforward, emoji-free, and professional.; Follow-up 2: Expose advanced AirPort Express features not shown in Apple AirPort Utility as Advanced Options; maintain a Git repository with main project descriptions; produce a User Manual once the app reaches a serviceable level."
 
+## Clarifications
+
+### Session 2027-01-01
+
+- Q: For the first serviceable release, how should the native macOS Liquid Glass app and the cross-platform password-protected Web UI be prioritized? → A: Shared core + native macOS Liquid Glass app first, then add the cross-platform password-protected Web UI (macOS/Linux/Windows).
+- Q: How should base station passwords be stored for reconnecting to known AirPort devices? → A: Optional per-device storage in the OS secure credential store (opt-in); otherwise kept in memory for the current session only.
+- Q: What format should exported and imported configuration backup files support? → A: Bidirectional compatibility with Apple's `.baseconfig` format for export/import, plus a dedicated native export/import format that preserves Advanced Options and any settings unsupported by Apple's `.baseconfig`.
+- Q: How should the Phase 2 password-protected Web UI handle encrypted network transport on the local network? → A: Local HTTPS by default (auto-generated or user-supplied certificate), with optional HTTP mode when behind a reverse proxy or localhost-only.
+- Q: How should firmware updates and rollbacks be sourced when managing AirPort base stations? → A: Support both user-supplied local firmware files and optional online lookup of Apple's official firmware catalog (with model and integrity verification before flashing), isolated in a separate area with prominent safety warnings to prevent accidental bricking.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Discover, Connect, and Inspect AirPort Express Devices (Priority: P1)
@@ -156,16 +166,16 @@ A power user opts into a clearly separated "Advanced" section (hidden by default
 - **FR-011**: System MUST support model-specific **Auxiliary Hardware** features for 1:1 AirPort Utility parity: USB printer sharing and WPS printer addition (where supported by AirPort Express and other models) and Disks/File Sharing configuration (on AirPort Extreme and Time Capsule models).
 
 #### Maintenance, Safety & Recovery
-- **FR-012**: System MUST support exporting a base station's configuration to a backup file and importing (full or selective) a saved configuration file.
-- **FR-013**: System MUST support authenticated password viewing (base station password and equivalent network password) only after user verification.
-- **FR-014**: System MUST support Base Station Restart, Restore Default Settings (factory reset), and Firmware Update/Rollback actions.
+- **FR-012**: System MUST support exporting and importing base station configurations (full or selective) in both Apple's `.baseconfig` format (for interoperability) and a dedicated native backup format that preserves Advanced Options and any settings unsupported by Apple's `.baseconfig`.
+- **FR-013**: System MUST support optional per-device storage of base station and AirPlay passwords in the operating system's native secure credential store (opt-in per device, defaulting to session-only memory when not saved) and MUST require user verification before displaying saved passwords or equivalent network passwords.
+- **FR-014**: System MUST support Base Station Restart, Restore Default Settings (factory reset), and Firmware Update/Rollback actions. Firmware Update/Rollback MUST support both user-supplied local firmware files and optional online lookup of Apple's official firmware catalog, MUST verify hardware model compatibility and file integrity before flashing, and MUST be isolated in a separate dedicated area with prominent bricking and safety warnings to prevent accidental use.
 - **FR-015**: System MUST present a clear summary of pending changes and require explicit user confirmation before applying any configuration write, restart, factory reset, or firmware operation, and MUST warn the user when a change may disconnect the active management path.
 - **FR-016**: System MUST provide optional background monitoring for base station problems (such as flashing amber status or offline state) with user-configurable monitoring preferences.
 
 #### Multi-Platform Support & Password-Protected Web UI
-- **FR-017**: System MUST provide a native macOS desktop experience on Apple Silicon that follows the modern macOS Liquid Glass visual design language.
-- **FR-018**: System MUST support running on macOS, Linux, and Windows, including an optional password-protected Web UI that enables authorized users to manage AirPort devices from any modern web browser across the local network.
-- **FR-019**: The Web UI MUST require password authentication before exposing any device inventory, settings, or administrative actions, MUST enforce session expiration and sign-out, and MUST rate-limit repeated failed login attempts.
+- **FR-017**: System MUST deliver a shared cross-platform core and a native macOS desktop experience on Apple Silicon (following the modern macOS Liquid Glass visual design language) as the Phase 1 serviceable release.
+- **FR-018**: System MUST extend the shared core in Phase 2 to support running on macOS, Linux, and Windows with an optional password-protected Web UI that enables authorized users to manage AirPort devices from any modern web browser across the local network.
+- **FR-019**: The Web UI MUST require password authentication before exposing any device inventory, settings, or administrative actions, MUST default to encrypted local HTTPS (supporting an auto-generated or user-supplied certificate) with an explicit opt-in HTTP mode for reverse-proxy or localhost-only deployments, MUST enforce session expiration and sign-out, and MUST rate-limit repeated failed login attempts.
 
 #### Advanced Options (Beyond Standard AirPort Utility)
 - **FR-025**: System MUST isolate advanced and power-user settings inside a clearly labeled Advanced section so standard configuration screens remain uncluttered and straightforward for everyday users.
@@ -184,7 +194,7 @@ A power user opts into a clearly separated "Advanced" section (hidden by default
 - **AirPort Base Station**: Represents a discovered or manually addressed AirPort device (e.g., AirPort Express 2nd Gen A1392, AirPort Extreme, Time Capsule); attributes include display name, model identifier, IP address, MAC address, firmware version, health status, active warnings, and capability profile.
 - **AirPlay Audio Configuration**: Represents the AirPlay / AirPlay 2 settings of an AirPort Express; attributes include enabled state, speaker name, password-protection status, AirPlay over WAN flag, and HomeKit-managed indicator.
 - **Network & Wireless Configuration**: Represents the Base Station, Internet, Wireless, and Network settings of a base station, along with staged pending edits and validation warnings prior to user confirmation.
-- **Configuration Profile Backup**: A portable, exportable snapshot of a base station's settings that can be archived and later re-imported in full or selectively.
+- **Configuration Profile Backup**: A portable, exportable snapshot of a base station's settings supporting both Apple's `.baseconfig` interoperability format and a dedicated native full-fidelity format (preserving Advanced Options and unsupported properties), importable in full or selectively.
 - **Web UI Session**: Represents an authenticated user session for the network-accessible Web UI, including session validity, idle expiration, and failed-attempt throttling state.
 - **Error Log Entry**: A structured, backend-only diagnostic record created exclusively on errors, containing timestamp, operation category, target device identifier (non-sensitive), failure summary, and technical details with all credentials redacted.
 
@@ -203,7 +213,7 @@ A power user opts into a clearly separated "Advanced" section (hidden by default
 
 ## Assumptions
 
-- **Constitution Alignment for Multi-Platform Delivery**: Per the project constitution, macOS Apple Silicon receives a native Liquid Glass desktop application (Principles I and III). To fulfill cross-platform support (macOS, Linux, Windows) and network accessibility without violating the macOS native requirement, the specification defines a dual-surface product: a native macOS Liquid Glass desktop app plus a cross-platform, password-protected Web UI service runnable on macOS, Linux, and Windows.
+- **Constitution Alignment for Multi-Platform Delivery**: Per the project constitution, macOS Apple Silicon receives a native Liquid Glass desktop application (Principles I and III). To fulfill cross-platform support (macOS, Linux, Windows) and network accessibility without violating the macOS native requirement, delivery is phased: Phase 1 builds the shared cross-platform core and native macOS Liquid Glass desktop app; Phase 2 adds the cross-platform, password-protected Web UI service runnable on macOS, Linux, and Windows.
 - **Clean-Room Interoperability**: Existing open-source community projects (`jackhumphries/airport-utility` and `tdsojohn/airport-express-tools`) and non-destructive, read-only observation of the local `AirPort Utility.app` serve strictly as interoperability references; all application code and visual assets will be authored clean-room in compliance with Constitution Principles IV and V.
 - **Target Hardware Scope**: Primary verification targets 802.11n/802.11ac AirPort base stations running 7.x firmware, with AirPort Express 2nd Generation (A1392) configured as an AirPlay 2 receiver as the P1 reference device (including direct IP access on local subnets such as `x.x.30.128`). Legacy pre-7.x 802.11g base stations are out of scope for v1 and will display a clear unsupported-model notice if discovered.
 - **Web UI Network Exposure**: The password-protected Web UI is intended for trusted local-area network (LAN) administration by default and is disabled until explicitly enabled and configured with an access password by the user.
