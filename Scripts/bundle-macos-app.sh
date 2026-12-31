@@ -78,4 +78,8 @@ if echo "$LINKED" | grep -q "/System/Library/PrivateFrameworks"; then
     exit 1
 fi
 
+echo "Signing bundle (ad-hoc, binding Info.plist for Local Network access)..."
+codesign --force --deep --sign - "$APP_BUNDLE"
+codesign -dvv "$APP_BUNDLE" 2>&1 | grep -E "Identifier=|Info.plist=|Signature=" || true
+
 echo "Bundle created successfully at $APP_BUNDLE"

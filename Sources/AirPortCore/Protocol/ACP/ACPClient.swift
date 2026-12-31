@@ -345,6 +345,19 @@ public final class TCPACPClient: ACPClient, @unchecked Sendable {
                         }
                         checkCompleteAndReadMore()
                     })
+                case .waiting(let err):
+                    let msg = String(describing: err)
+                    if msg.contains("Policy") || msg.contains("denied") || msg.contains("50") {
+                        state.finish {
+                            connection.cancel()
+                            continuation.resume(throwing: UserFacingError(
+                                code: "LOCAL_NETWORK_PERMISSION",
+                                userTitle: "Local Network Access Required",
+                                userMessage: "macOS blocked this connection to your local network.",
+                                nextStep: "Allow Tarmac in System Settings > Privacy & Security > Local Network, then try again."
+                            ))
+                        }
+                    }
                 case .failed(let err):
                     state.finish {
                         connection.cancel()

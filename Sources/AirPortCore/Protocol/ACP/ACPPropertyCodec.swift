@@ -81,9 +81,9 @@ public enum ACPPropertyKey {
     /// Standard read-only property list queried during AirPort Express inspection.
     public static let standardReadKeys: [String] = [
         baseStationName, modelCode, firmwareVersion, wanMAC, uptime,
-        airPlayEnabled, airPlaySpeakerName, airPlayOverWAN, homeKitManaged,
+        airPlayEnabled, airPlaySpeakerName, airPlayOverWAN,
         wirelessMode, wirelessSSID, routerMode,
-        snmpEnabled, syslogEnabled, syslogServer, statusLEDMode, transmitPower
+        snmpCommunity, syslogServer
     ]
 }
 

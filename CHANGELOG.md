@@ -7,7 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
-- **ACP Password Entry Timeout (`AirPortCore`)**: Replaced placeholder ACP framing with the exact AirPort 7.x 128-byte big-endian `acpp` header layout (`!4s8i12x32s48x`), XOR header keystream, `!4s2I` streamed wire elements, buffered TCP receive handling, and single-property-per-connection `setprop` writes. Verified live against AirPort Express A1392 (`10.10.30.128:5009`) with immediate `acpp` responses (~63 ms).
+- **ACP Password Entry Timeout (`AirPortCore`)**: Replaced placeholder ACP framing with the exact AirPort 7.x 128-byte big-endian `acpp` header layout (`!4s8i12x32s48x`), XOR header keystream, `!4s2I` streamed wire elements, buffered TCP receive handling, single-property-per-connection `setprop` writes, and ad-hoc bundle signing in `Scripts/bundle-macos-app.sh` so `Info.plist` (`NSLocalNetworkUsageDescription`) is bound for macOS Local Network access. Verified live against AirPort Express A1392 (`10.10.30.128:5009`) in 39 ms.
 - **Live Firmware Online Catalog (`AirPortCore`, `AirPortExpressApp`)**: Implemented live fetching and parsing of Apple's official `https://apsu.apple.com/version.xml` plist filtered by hardware `productID` (e.g., `115` for `AirPort10,115`) and rendered the loaded catalog releases with `Newest` and `Installed` badges directly in `FirmwareMaintenanceView`.
 - **Direct IP Device Merge (`AirPortExpressApp`)**: Merged authenticated direct-IP connections with existing Bonjour-discovered sidebar entries by MAC address or IP so devices update in place without duplicates.
 

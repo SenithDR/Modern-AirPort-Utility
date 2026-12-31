@@ -188,7 +188,36 @@ public final class AppViewModel {
                 try credentialStore.save(password: secret, forDevice: station.id, kind: .baseStation)
             }
 
-            let refreshed = try await inspectionService.fetchSummary(session: session)
+            let props = try await acpClient.readProperties(session: session)
+            let name = { if case let .string(s) = props[ACPPropertyKey.baseStationName], !s.isEmpty { return s }; return station.name }()
+            let fw = { if case let .string(s) = props[ACPPropertyKey.firmwareVersion], !s.isEmpty { return s }; return session.firmwareVersion }()
+            let speaker: String? = { if case let .string(s) = props[ACPPropertyKey.airPlaySpeakerName], !s.isEmpty { return s }; return nil }()
+            let homeKit: Bool = { if case let .bool(b) = props[ACPPropertyKey.homeKitManaged] { return b }; return false }()
+            let path: ConnectionPath = {
+                if case let .uint32(mode) = props[ACPPropertyKey.wirelessMode] {
+                    switch mode {
+                    case 0: return .ethernet
+                    case 2: return .wifiClient
+                    case 3: return .wifiExtend
+                    default: return .unknown
+                    }
+                }
+                return .unknown
+            }()
+
+            let refreshed = AirPortBaseStation(
+                id: session.deviceId,
+                name: name,
+                modelIdentifier: session.modelIdentifier,
+                ipAddress: station.ipAddress,
+                hostname: station.hostname,
+                macAddress: session.macAddress,
+                firmwareVersion: fw,
+                airPlaySpeakerName: speaker,
+                connectionPath: path,
+                isHomeKitManaged: homeKit
+            )
+
             if let idx = devices.firstIndex(where: {
                 $0.id == refreshed.id ||
                 ($0.macAddress != nil && $0.macAddress == refreshed.macAddress) ||
@@ -225,9 +254,8 @@ public final class AppViewModel {
                 selectedDeviceID = refreshed.id
             }
 
-            let props = try await acpClient.readProperties(session: session)
             activeSnapshot = DeviceConfigurationSnapshot(
-                deviceId: refreshed.id,
+                deviceId: selectedDeviceID ?? refreshed.id,
                 snapshotVersion: UUID().uuidString,
                 properties: props,
                 connectionPathIsWireless: refreshed.connectionPath == .wifiClient || refreshed.connectionPath == .wifiExtend
@@ -235,12 +263,18 @@ public final class AppViewModel {
             airPlayConfig = DefaultAirPlayService.decodeAirPlayConfig(from: props)
             coreConfig = DefaultConfigurationService.decodeCoreConfig(from: props)
             advancedConfig = DefaultAdvancedConfigurationService.decodeAdvancedConfig(from: props)
-            connectedClients = try await inspectionService.fetchConnectedClients(session: session)
+            connectedClients = []
             airPlayDiagnostics = try await discoveryService.inspectAirPlayDiagnostics(for: refreshed)
             showingConfigureOther = false
             statusMessage = "Connected to \(refreshed.name) (read-only)."
         } catch let err as UserFacingError {
             activeError = err
+            await errorLogStore.recordError(
+                operation: "direct.connect",
+                deviceIdentifier: host,
+                error: err,
+                diagnosticDetail: err.userMessage
+            )
         } catch {
             let friendly = UserFacingError.deviceUnreachable(host: host)
             activeError = friendly

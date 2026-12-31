@@ -40,12 +40,38 @@ struct AirPortCLIMain {
                 print("Target: \(station.ipAddress) (ACP port \(ACPPacket.defaultPort))")
                 print("Model support baseline: AirPort firmware 7.x or newer")
             }
+        case "probe":
+            guard args.count >= 2 else {
+                print("Usage: AirPortCLI probe <host>")
+                return
+            }
+            let host = args[1]
+            let logStore = FileErrorLogStore()
+            let safety = DefaultSafetyGuard()
+            let client = TCPACPClient(safetyGuard: safety, errorLogStore: logStore, timeoutSeconds: 5.0)
+            let start = Date()
+            do {
+                _ = try await client.connect(
+                    host: host,
+                    port: ACPPacket.defaultPort,
+                    deviceId: "probe",
+                    modelIdentifier: "AirPort10,115",
+                    firmwareVersion: "7.8.1",
+                    password: SecretValue("wrong-probe-pw")
+                )
+                print("Connected unexpectedly in \(Date().timeIntervalSince(start))s")
+            } catch let err as UserFacingError {
+                print("Returned \(err.code) in \(String(format: "%.3f", Date().timeIntervalSince(start)))s: \(err.userMessage)")
+            } catch {
+                print("Returned raw error in \(String(format: "%.3f", Date().timeIntervalSince(start)))s: \(error)")
+            }
         case "help", "--help", "-h":
             print("""
             AirPortCLI - Read-only discovery and diagnostics helper
             Commands:
               discover        Scan local network for AirPort base stations and AirPlay 2 speakers
               status <host>   Resolve target host for direct ACP connection
+              probe <host>    Test TCP 5009 ACP reachability with a dummy password
               help            Show this help message
             """)
         default:
