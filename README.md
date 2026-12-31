@@ -1,62 +1,71 @@
 # AirPortExpress
 
-A clean-room, future-proof replacement for Apple's retiring AirPort Utility, designed with a primary focus on AirPort Express hardware operating as AirPlay 2 audio receivers (such as the 2nd-generation A1392).
+A modern, native macOS application and cross-platform Web UI for discovering, inspecting, and configuring Apple AirPort base stations—with a primary focus on AirPort Express devices used as AirPlay 2 audio receivers (such as the 2nd-generation A1392).
 
 ## Overview
 
-Apple plans to retire the official AirPort Utility application in a future macOS release. This project provides 1:1 functional parity for discovering, inspecting, configuring, and maintaining AirPort base stations—while keeping the everyday experience straightforward, uncluttered, and strictly professional.
+AirPortExpress is an open-source, clean-room replacement for Apple's AirPort Utility. It pairs a native Apple Silicon (ARM64) macOS interface built with modern Liquid Glass design with an optional password-protected Web UI so you can manage your AirPort hardware from macOS, Linux, Windows, or any browser on your local network.
 
-## Key Features
+## Features
 
-- **Native Apple Silicon (ARM64) macOS App (`AirPortExpressApp`)**: Built with Swift 6.4, SwiftUI, `Network.framework`, `Security.framework`, and `CryptoKit` using modern macOS Liquid Glass chrome (`GlassEffectContainer`, `.glassEffect(.regular.interactive())`). Zero Rosetta 2, deprecated APIs, or private AirPort frameworks.
-- **Cross-Platform HTTPS Web UI (`AirPortWebServer`)**: Optional password-protected Web UI sharing `AirPortCore` for macOS, Linux, and Windows. Local HTTPS is enabled by default, with explicit `--allow-http` opt-in for reverse-proxy or localhost-only deployments, `HttpOnly; SameSite=Strict` session cookies, and brute-force rate limiting (`429`).
-- **AirPlay 2 First-Class Workflow**: Dedicated discovery, status inspection, live diagnostics, and configuration for AirPort Express A1392 devices used as AirPlay 2 audio endpoints, including clear detection of HomeKit-managed settings.
-- **Core AirPort Utility Parity**: Base Station, Internet (DHCP/Static/PPPoE/IPv6), Wireless (including Wi-Fi Off and Join/Client Mode), Network (Bridge Mode, DHCP Only, DHCP and NAT), model-gated USB Printer/WPS and Disks/File Sharing, Restart, and Factory Reset.
-- **Dual-Format Backups**: Bidirectional `.baseconfig` (Apple property-list interoperability) and native full-fidelity `.apxconfig` (JSON preserving Advanced Options), supporting full and selective restore.
-- **Isolated Firmware Maintenance**: Separated firmware area supporting local `.basebinary` files and optional catalog lookup, enforcing hardware model matching, Adler-32/SHA-256 integrity checks, and prominent bricking warnings.
-- **Advanced Options (Power-User Controls)**: Isolated section exposing SNMP (`syPR`), remote syslog, device log viewer, status LED behavior, wireless radio tuning (transmit power 10-100%, multicast rate, interference robustness), Ethernet speed/duplex, AirPlay 2 diagnostics, and a guarded raw property inspector.
-- **Straightforward, Zero-Emoji UX & Safe Logging**: Plain-language, actionable frontend error messages paired with error-only backend JSONL logging that redacts all secrets and automatically prunes entries older than 14 days or exceeding 10 MB.
+- **Automatic Discovery and Direct IP Access**: Automatically discovers AirPort base stations and AirPlay 2 speakers on your local network, or connects directly by IP address ("Configure Other") across subnets.
+- **AirPlay and AirPlay 2 Configuration**: Enable or disable AirPlay, rename your AirPlay speaker, set or remove speaker passwords, toggle AirPlay over WAN, and detect when settings are managed by Apple Home.
+- **Full Core Configuration**: Manage Base Station identity and passwords, Internet addressing (DHCP, Static IP, PPPoE, IPv6), Wireless modes (including Wi-Fi Off for wired Ethernet setups, Client Mode, Extend, and Create), and Network routing (Bridge Mode, DHCP Only, DHCP and NAT, reservations, port mapping, and access control).
+- **Auxiliary Hardware Support**: Configure USB printer sharing and WPS printer setup on AirPort Express, and Disks/File Sharing on AirPort Extreme and Time Capsule models.
+- **Dual-Format Backups**: Export and import configurations in both Apple's `.baseconfig` format and a native `.apxconfig` format that preserves advanced settings.
+- **Isolated Firmware Maintenance**: Dedicated firmware update and rollback area supporting local `.basebinary` files and catalog checks, with hardware model verification, integrity checks, and clear safety warnings.
+- **Advanced Options**: Power-user controls separated from everyday screens, including SNMP monitoring, remote syslog forwarding, device log viewing, status LED behavior, wireless radio tuning, Ethernet speed/duplex settings, AirPlay 2 endpoint diagnostics, and a guarded raw property inspector.
+- **Cross-Platform Password-Protected Web UI**: Manage your devices from macOS, Linux, or Windows browsers over encrypted local HTTPS (with an explicit `--allow-http` option for reverse-proxy or localhost-only setups).
+- **Clear Error Handling**: Plain-language, actionable error messages in the interface paired with automatic, secret-redacted, error-only backend logging.
 
-## Build, Test, and Run
+## Quick Installation and Usage
 
-Requires macOS 26+ / 27+ on Apple Silicon with Swift 6.4 / Xcode 27+.
+### Requirements
+
+- **macOS App**: macOS 26 or later on Apple Silicon (`arm64`), Swift 6.0+ / Xcode 27+.
+- **Web UI / CLI**: macOS, Linux, or Windows with Swift 6.0+ installed.
+
+### Build and Run on macOS
+
+1. Clone the repository:
 
 ```bash
-# Build all targets
-DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift build
-
-# Run the Swift Testing suite
-DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test
-
-# Run live read-only network discovery
-DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift run AirPortCLI discover
-
-# Package native ARM64 macOS .app bundle (verifies zero private framework links)
-./Scripts/bundle-macos-app.sh
-
-# Start the Phase 2 password-protected Web UI server
-AIRPORT_WEB_PASSWORD="your-strong-password" DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift run AirPortWebServer
+git clone https://github.com/SenithDR/Modern-AirPort-Utility.git
+cd Modern-AirPort-Utility
 ```
 
-## Clean-Room & Safety Principles
+2. Build the native macOS `.app` bundle:
 
-All development follows the project constitution in [`.specify/memory/constitution.md`](.specify/memory/constitution.md):
+```bash
+./Scripts/bundle-macos-app.sh
+```
 
-- No Apple binaries, decompiled source code, extracted proprietary assets, or `AirPort Utility.app` bundles are ever committed to this repository.
-- Local reference copies of `AirPort Utility.app` and live hardware probing remain strictly read-only.
-- Every mutating operation requires explicit user confirmation with field-level diff previews and self-lockout warnings.
+3. Open the packaged application:
 
-## Project Documentation
+```bash
+open build/AirPortExpress.app
+```
 
-- **Constitution**: [`.specify/memory/constitution.md`](.specify/memory/constitution.md)
-- **Feature Specification**: [`specs/001-airport-express-utility/spec.md`](specs/001-airport-express-utility/spec.md)
-- **Implementation Plan**: [`specs/001-airport-express-utility/plan.md`](specs/001-airport-express-utility/plan.md)
-- **Tasks**: [`specs/001-airport-express-utility/tasks.md`](specs/001-airport-express-utility/tasks.md)
-- **User Manual (Outline)**: [`docs/USER_MANUAL.md`](docs/USER_MANUAL.md)
+### Run the Password-Protected Web UI
 
-## Interoperability References
+Start the local HTTPS Web UI server on port `8443`:
 
-Community open-source research referenced strictly for interoperability understanding:
+```bash
+AIRPORT_WEB_PASSWORD="your-strong-password" swift run AirPortWebServer
+```
 
-- `jackhumphries/airport-utility`
-- `tdsojohn/airport-express-tools`
+To run behind a TLS reverse proxy or on localhost only without TLS, pass `--allow-http`.
+
+### Run the Command-Line Helper
+
+Discover AirPort base stations and AirPlay 2 speakers on your network:
+
+```bash
+swift run AirPortCLI discover
+```
+
+## Documentation
+
+- **User Manual**: [docs/USER_MANUAL.md](docs/USER_MANUAL.md)
+- **Contributing Guide**: [CONTRIBUTING.md](CONTRIBUTING.md)
+- **Changelog**: [CHANGELOG.md](CHANGELOG.md)
