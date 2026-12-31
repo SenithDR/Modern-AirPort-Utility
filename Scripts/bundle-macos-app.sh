@@ -2,13 +2,14 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-APP_NAME="AirPortExpress"
-PRODUCT_NAME="AirPortExpressApp"
+APP_NAME="Tarmac"
+PRODUCT_NAME="Tarmac"
 BUILD_DIR="$ROOT_DIR/build"
 APP_BUNDLE="$BUILD_DIR/$APP_NAME.app"
 CONTENTS_DIR="$APP_BUNDLE/Contents"
 MACOS_DIR="$CONTENTS_DIR/MacOS"
 RESOURCES_DIR="$CONTENTS_DIR/Resources"
+ICON_PATH="$ROOT_DIR/Assets/AppIcon.icns"
 
 echo "Building $PRODUCT_NAME (release, arm64)..."
 cd "$ROOT_DIR"
@@ -23,10 +24,14 @@ if [[ ! -x "$BIN_PATH" ]]; then
     exit 1
 fi
 
-rm -rf "$APP_BUNDLE"
+rm -rf "$APP_BUNDLE" "$BUILD_DIR/AirPortExpress.app"
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 cp "$BIN_PATH" "$MACOS_DIR/$APP_NAME"
 chmod +x "$MACOS_DIR/$APP_NAME"
+
+if [[ -f "$ICON_PATH" ]]; then
+    cp "$ICON_PATH" "$RESOURCES_DIR/AppIcon.icns"
+fi
 
 cat > "$CONTENTS_DIR/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -34,13 +39,15 @@ cat > "$CONTENTS_DIR/Info.plist" <<'PLIST'
 <plist version="1.0">
 <dict>
     <key>CFBundleExecutable</key>
-    <string>AirPortExpress</string>
+    <string>Tarmac</string>
     <key>CFBundleIdentifier</key>
-    <string>com.airportexpress.utility</string>
+    <string>com.tarmac.utility</string>
     <key>CFBundleName</key>
-    <string>AirPortExpress</string>
+    <string>Tarmac</string>
     <key>CFBundleDisplayName</key>
-    <string>AirPortExpress</string>
+    <string>Tarmac</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -52,7 +59,7 @@ cat > "$CONTENTS_DIR/Info.plist" <<'PLIST'
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>AirPortExpress discovers and manages AirPort base stations and AirPlay 2 devices on your local network.</string>
+    <string>Tarmac discovers and manages AirPort base stations and AirPlay 2 devices on your local network.</string>
     <key>NSBonjourServices</key>
     <array>
         <string>_airport._tcp</string>

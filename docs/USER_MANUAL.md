@@ -1,10 +1,10 @@
-# AirPortExpress User Manual (Draft Outline)
+# Tarmac User Manual (Draft Outline)
 
 This document serves as the structured outline for the full User Manual, ready for expansion as real-world screenshots and hardware workflows are finalized.
 
 ## 1. Getting Started
 - System requirements (macOS 26+ on Apple Silicon; modern browsers for the Phase 2 Web UI)
-- Installing `AirPortExpress.app` from `build/AirPortExpress.app`
+- Installing `Tarmac.app` from `build/Tarmac.app`
 - Granting local network discovery permission
 
 ## 2. Discovering and Connecting to AirPort Express

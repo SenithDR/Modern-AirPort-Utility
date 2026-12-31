@@ -1,10 +1,10 @@
-# AirPortExpress
+# Tarmac
 
 A modern, native macOS application and cross-platform Web UI for discovering, inspecting, and configuring Apple AirPort base stations—with a primary focus on AirPort Express devices used as AirPlay 2 audio receivers (such as the 2nd-generation A1392).
 
 ## Overview
 
-AirPortExpress is an open-source, clean-room replacement for Apple's AirPort Utility. It pairs a native Apple Silicon (ARM64) macOS interface built with modern Liquid Glass design with an optional password-protected Web UI so you can manage your AirPort hardware from macOS, Linux, Windows, or any browser on your local network.
+Tarmac is an open-source, clean-room replacement for Apple's AirPort Utility. It pairs a native Apple Silicon (ARM64) macOS interface built with modern Liquid Glass design with an optional password-protected Web UI so you can manage your AirPort hardware from macOS, Linux, Windows, or any browser on your local network.
 
 ## Features
 
@@ -43,7 +43,7 @@ cd Modern-AirPort-Utility
 3. Open the packaged application:
 
 ```bash
-open build/AirPortExpress.app
+open build/Tarmac.app
 ```
 
 ### Run the Password-Protected Web UI

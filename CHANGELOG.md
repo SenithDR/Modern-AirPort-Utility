@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Direct IP Device Merge (`AirPortExpressApp`)**: Merged authenticated direct-IP connections with existing Bonjour-discovered sidebar entries by MAC address or IP so devices update in place without duplicates.
 
 ### Added
+- **Brand Identity & App Icon (`Tarmac`)**: Renamed the macOS application binary, bundle, window title, menu bar, and Web UI to **Tarmac**, and added a clean-room modern macOS Liquid Glass app icon (`Assets/AppIcon.png`, `Assets/AppIcon.icns`).
 - **Shared Core (`AirPortCore`)**:
   - Clean-room Apple Configuration Protocol (ACP) packet framing, Adler-32 checksums, key derivation, typed 4-character property codecs, and TCP port 5009 client over `Network.framework`.
   - Automatic Bonjour/mDNS discovery (`_airport._tcp`, `_airplay._tcp`, `_raop._tcp`), cross-platform discovery adapter, and direct IP connection ("Configure Other").

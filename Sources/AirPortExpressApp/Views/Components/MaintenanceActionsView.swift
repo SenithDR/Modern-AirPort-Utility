@@ -29,7 +29,7 @@ public struct MaintenanceActionsView: View {
                     Button("Apple Interoperability (.baseconfig)") {
                         onExportBackup(.baseconfig)
                     }
-                    Button("AirPortExpress Full Fidelity (.apxconfig)") {
+                    Button("Tarmac Full Fidelity (.apxconfig)") {
                         onExportBackup(.apxconfig)
                     }
                 }

@@ -9,7 +9,7 @@ let package = Package(
     ],
     products: [
         .library(name: "AirPortCore", targets: ["AirPortCore"]),
-        .executable(name: "AirPortExpressApp", targets: ["AirPortExpressApp"]),
+        .executable(name: "Tarmac", targets: ["AirPortExpressApp"]),
         .executable(name: "AirPortWebServer", targets: ["AirPortWebServer"]),
         .executable(name: "AirPortCLI", targets: ["AirPortCLI"])
     ],

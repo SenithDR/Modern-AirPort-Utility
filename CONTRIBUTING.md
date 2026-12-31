@@ -1,13 +1,13 @@
-# Contributing to AirPortExpress
+# Contributing to Tarmac
 
-Thank you for your interest in contributing to AirPortExpress. This project was structured and managed using [Spec Kit](https://github.com/github/spec-kit) (`.specify/` and `specs/`).
+Thank you for your interest in contributing to Tarmac. This project was structured and managed using [Spec Kit](https://github.com/github/spec-kit) (`.specify/` and `specs/`).
 
 ## Project Structure
 
 ```text
 Package.swift                       # Multi-target Swift Package Manager manifest
 Scripts/
-└── bundle-macos-app.sh             # Packages AirPortExpress.app and verifies linked frameworks
+└── bundle-macos-app.sh             # Packages Tarmac.app and verifies linked frameworks
 Sources/
 ├── AirPortCore/                    # Shared cross-platform library
 │   ├── Discovery/                  # Bonjour/mDNS discovery and direct IP resolution

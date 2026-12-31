@@ -6,7 +6,7 @@ struct AirPortExpressApp: App {
     @State private var viewModel = AppViewModel()
 
     var body: some Scene {
-        WindowGroup("AirPortExpress") {
+        WindowGroup("Tarmac") {
             MainContentView(viewModel: viewModel)
                 .frame(minWidth: 920, minHeight: 620)
                 .task {

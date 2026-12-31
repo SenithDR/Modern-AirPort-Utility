@@ -43,7 +43,7 @@ public final class AirPortWebServer: Sendable {
         await logScheduler.start()
         let scheme = tlsConfiguration.requireHTTPS ? "https" : "http"
         var lines = [
-            "AirPortExpress Web Server ready at \(scheme)://\(bindHost):\(port)"
+            "Tarmac Web Server ready at \(scheme)://\(bindHost):\(port)"
         ]
         if let warning = tlsConfiguration.warningMessage {
             lines.append("WARNING: \(warning)")

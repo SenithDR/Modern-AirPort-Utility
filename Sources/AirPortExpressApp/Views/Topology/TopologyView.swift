@@ -61,7 +61,7 @@ public struct TopologyView: View {
             }
         }
         .listStyle(.sidebar)
-        .navigationTitle("AirPortExpress")
+        .navigationTitle("Tarmac")
         .safeAreaInset(edge: .bottom) {
             GlassEffectContainer(spacing: 10) {
                 HStack(spacing: 8) {

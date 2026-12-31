@@ -31,7 +31,7 @@ public enum BackupFormat: String, Sendable, Equatable, Codable, CaseIterable {
     public var displayName: String {
         switch self {
         case .baseconfig: return "Apple AirPort (.baseconfig)"
-        case .apxconfig: return "AirPortExpress Native (.apxconfig)"
+        case .apxconfig: return "Tarmac Native (.apxconfig)"
         }
     }
 }

@@ -9,7 +9,7 @@ public enum WebUIResources {
     <head>
       <meta charset="UTF-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>AirPortExpress Web Console</title>
+      <title>Tarmac Web Console</title>
       <style>
         :root { color-scheme: light dark; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         body { margin: 0; background: #f4f5f7; color: #1b1f23; }
@@ -31,7 +31,7 @@ public enum WebUIResources {
     </head>
     <body>
       <div class="container">
-        <h1>AirPortExpress</h1>
+        <h1>Tarmac</h1>
         <p>Password-protected local network console for AirPort Express and AirPlay 2 management.</p>
 
         <div id="loginCard" class="card">
