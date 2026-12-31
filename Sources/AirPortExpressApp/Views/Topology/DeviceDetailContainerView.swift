@@ -112,6 +112,9 @@ public struct DeviceDetailContainerView: View {
                     station: station,
                     isAuthenticated: isAuthed,
                     verification: viewModel.firmwareVerification,
+                    catalogPackages: viewModel.firmwareCatalog,
+                    isLoadingCatalog: viewModel.isLoadingCatalog,
+                    catalogStatusMessage: viewModel.catalogStatusMessage,
                     onCheckCatalog: {
                         Task { await viewModel.checkFirmwareCatalog(for: station) }
                     },

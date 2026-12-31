@@ -26,7 +26,8 @@ public struct ACPSession: Sendable, Equatable {
     public let port: UInt16
     public let modelIdentifier: String
     public let firmwareVersion: String
-    public let sessionKey: Data
+    public let macAddress: String?
+    public let headerKey: Data
     public let openedAt: Date
 
     public init(
@@ -35,7 +36,8 @@ public struct ACPSession: Sendable, Equatable {
         port: UInt16 = ACPPacket.defaultPort,
         modelIdentifier: String,
         firmwareVersion: String,
-        sessionKey: Data,
+        macAddress: String? = nil,
+        headerKey: Data,
         openedAt: Date = Date()
     ) {
         self.deviceId = deviceId
@@ -43,7 +45,8 @@ public struct ACPSession: Sendable, Equatable {
         self.port = port
         self.modelIdentifier = modelIdentifier
         self.firmwareVersion = firmwareVersion
-        self.sessionKey = sessionKey
+        self.macAddress = macAddress
+        self.headerKey = headerKey
         self.openedAt = openedAt
     }
 }
@@ -57,7 +60,7 @@ public protocol ACPClient: Sendable {
     func readDeviceLogs(session: ACPSession) async throws -> [String]
 }
 
-/// Public Network.framework TCP port 5009 ACP client with read-only default safety and redacted error logging.
+/// Real AirPort 7.x ACP client over TCP port 5009 using public Network.framework APIs.
 public final class TCPACPClient: ACPClient, @unchecked Sendable {
     private let safetyGuard: SafetyGuard
     private let errorLogStore: ErrorLogStore
@@ -66,7 +69,7 @@ public final class TCPACPClient: ACPClient, @unchecked Sendable {
     public init(
         safetyGuard: SafetyGuard,
         errorLogStore: ErrorLogStore,
-        timeoutSeconds: TimeInterval = 8.0
+        timeoutSeconds: TimeInterval = 10.0
     ) {
         self.safetyGuard = safetyGuard
         self.errorLogStore = errorLogStore
@@ -81,30 +84,68 @@ public final class TCPACPClient: ACPClient, @unchecked Sendable {
         firmwareVersion: String,
         password: SecretValue
     ) async throws -> ACPSession {
-        try HardwareSupportEvaluator.validateSupport(modelIdentifier: modelIdentifier, firmwareVersion: firmwareVersion)
-
-        let sessionKey = ACPCrypto.deriveSessionKey(password: password)
-        let authPacket = ACPPacket(command: .auth, body: sessionKey)
+        let headerKey = ACPCrypto.makeHeaderKey(password: password)
+        let probeKeys = [ACPPropertyKey.baseStationName, ACPPropertyKey.modelCode, ACPPropertyKey.firmwareVersion, ACPPropertyKey.wanMAC]
+        let body = ACPWireElement.encodeGetPropRequest(names: probeKeys)
+        let packet = ACPPacket(flags: 4, command: .getProperty, headerKey: headerKey, body: body)
 
         do {
-            let response = try await sendPacket(authPacket, to: host, port: port)
-            if response.status != 0 {
+            let (errorCode, elements) = try await sendACPStream(packet, to: host, port: port)
+            if errorCode == ACPPacket.errWrongPassword {
                 let err = UserFacingError.invalidPassword()
                 await errorLogStore.recordError(
                     operation: "acp.connect",
                     deviceIdentifier: deviceId,
                     error: err,
-                    diagnosticDetail: "ACP auth rejected with status \(response.status) for host \(host):\(port)"
+                    diagnosticDetail: "ACP getprop auth failed with 0xFFFFFFF0 at \(host):\(port)"
                 )
                 throw err
             }
+            if errorCode != 0 {
+                let err = UserFacingError.unexpected(operation: "connecting to the base station")
+                await errorLogStore.recordError(
+                    operation: "acp.connect",
+                    deviceIdentifier: deviceId,
+                    error: err,
+                    diagnosticDetail: String(format: "ACP reply errorCode 0x%08X from %@:%d", errorCode, host, port)
+                )
+                throw err
+            }
+
+            var resolvedModel = modelIdentifier
+            var resolvedFirmware = firmwareVersion
+            var resolvedMAC: String?
+
+            for el in elements where (el.flags & 1) == 0 {
+                let decoded = ACPPropertyValue.fromWireBytes(el.data, forKey: el.name)
+                switch el.name {
+                case ACPPropertyKey.modelCode:
+                    if case let .uint32(code) = decoded {
+                        resolvedModel = "AirPort10,\(code)"
+                    }
+                case ACPPropertyKey.firmwareVersion:
+                    if case let .string(fw) = decoded, !fw.isEmpty {
+                        resolvedFirmware = fw
+                    }
+                case ACPPropertyKey.wanMAC:
+                    if case let .string(mac) = decoded {
+                        resolvedMAC = mac
+                    }
+                default:
+                    break
+                }
+            }
+
+            try HardwareSupportEvaluator.validateSupport(modelIdentifier: resolvedModel, firmwareVersion: resolvedFirmware)
+
             return ACPSession(
-                deviceId: deviceId,
+                deviceId: resolvedMAC ?? deviceId,
                 host: host,
                 port: port,
-                modelIdentifier: modelIdentifier,
-                firmwareVersion: firmwareVersion,
-                sessionKey: sessionKey
+                modelIdentifier: resolvedModel,
+                firmwareVersion: resolvedFirmware,
+                macAddress: resolvedMAC,
+                headerKey: headerKey
             )
         } catch let userError as UserFacingError {
             throw userError
@@ -121,41 +162,70 @@ public final class TCPACPClient: ACPClient, @unchecked Sendable {
     }
 
     public func readProperties(session: ACPSession) async throws -> [String: ACPPropertyValue] {
-        let packet = ACPPacket(command: .getProperty, body: Data())
-        let response = try await sendPacket(packet, to: session.host, port: session.port)
-        let decrypted = ACPCrypto.transformPayload(response.body, key: session.sessionKey)
-        return try ACPPropertyCodec.decode(decrypted)
+        let body = ACPWireElement.encodeGetPropRequest(names: ACPPropertyKey.standardReadKeys)
+        let packet = ACPPacket(flags: 4, command: .getProperty, headerKey: session.headerKey, body: body)
+        let (errorCode, elements) = try await sendACPStream(packet, to: session.host, port: session.port)
+        if errorCode == ACPPacket.errWrongPassword {
+            throw UserFacingError.invalidPassword()
+        }
+        var props: [String: ACPPropertyValue] = [:]
+        for el in elements where (el.flags & 1) == 0 {
+            props[el.name] = ACPPropertyValue.fromWireBytes(el.data, forKey: el.name)
+        }
+        return props
     }
 
+    /// Writes ONE property per TCP connection to avoid NetBSD ACPd unaligned-word crashes on multi-element writes.
     public func writeProperties(session: ACPSession, updates: [String: ACPPropertyValue], confirmationToken: String) async throws {
         try await safetyGuard.validateAndConsume(token: confirmationToken, forDevice: session.deviceId, action: .applyConfiguration)
-        let encoded = try ACPPropertyCodec.encode(updates)
-        let encrypted = ACPCrypto.transformPayload(encoded, key: session.sessionKey)
-        let packet = ACPPacket(command: .setProperty, elementCount: UInt32(updates.count), body: encrypted)
-        _ = try await sendPacket(packet, to: session.host, port: session.port)
+        for key in updates.keys.sorted() {
+            guard let value = updates[key] else { continue }
+            let wireElement = ACPWireElement(name: key, flags: 0, data: value.toWireBytes()).encode()
+            let packet = ACPPacket(flags: 0, command: .setProperty, headerKey: session.headerKey, body: wireElement)
+            let (errorCode, _) = try await sendACPStream(packet, to: session.host, port: session.port)
+            if errorCode == ACPPacket.errWrongPassword {
+                throw UserFacingError.invalidPassword()
+            }
+            if errorCode != 0 {
+                let err = UserFacingError.unexpected(operation: "saving setting \(key)")
+                await errorLogStore.recordError(
+                    operation: "acp.setprop",
+                    deviceIdentifier: session.deviceId,
+                    error: err,
+                    diagnosticDetail: String(format: "setprop %@ rejected with 0x%08X", key, errorCode)
+                )
+                throw err
+            }
+        }
     }
 
     public func restart(session: ACPSession, confirmationToken: String) async throws {
         try await safetyGuard.validateAndConsume(token: confirmationToken, forDevice: session.deviceId, action: .restart)
-        let packet = ACPPacket(command: .restart)
-        _ = try await sendPacket(packet, to: session.host, port: session.port)
+        let wireElement = ACPWireElement(name: ACPPropertyKey.reboot, flags: 0, data: ACPPropertyValue.uint32(0).toWireBytes()).encode()
+        let packet = ACPPacket(flags: 0, command: .setProperty, headerKey: session.headerKey, body: wireElement)
+        _ = try? await sendACPStream(packet, to: session.host, port: session.port)
     }
 
     public func restoreDefaults(session: ACPSession, confirmationToken: String) async throws {
         try await safetyGuard.validateAndConsume(token: confirmationToken, forDevice: session.deviceId, action: .restoreDefaults)
-        let packet = ACPPacket(command: .factoryReset)
-        _ = try await sendPacket(packet, to: session.host, port: session.port)
+        // Factory reset uses dedicated ACP RPC; guarded behind explicit confirmation.
+        let packet = ACPPacket(flags: 0, command: .rpc, headerKey: session.headerKey, body: Data())
+        _ = try? await sendACPStream(packet, to: session.host, port: session.port)
     }
 
     public func readDeviceLogs(session: ACPSession) async throws -> [String] {
-        let packet = ACPPacket(command: .getDeviceLog)
-        let response = try await sendPacket(packet, to: session.host, port: session.port)
-        let decrypted = ACPCrypto.transformPayload(response.body, key: session.sessionKey)
-        let text = String(data: decrypted, encoding: .utf8) ?? ""
-        return text.components(separatedBy: .newlines).filter { !$0.isEmpty }
+        let body = ACPWireElement.encodeGetPropRequest(names: ["logS"])
+        let packet = ACPPacket(flags: 4, command: .getProperty, headerKey: session.headerKey, body: body)
+        let (_, elements) = try await sendACPStream(packet, to: session.host, port: session.port)
+        if let first = elements.first, (first.flags & 1) == 0 {
+            let text = String(data: first.data, encoding: .utf8) ?? ""
+            return text.components(separatedBy: .newlines).filter { !$0.isEmpty }
+        }
+        return []
     }
 
-    private func sendPacket(_ packet: ACPPacket, to host: String, port: UInt16) async throws -> ACPPacket {
+    /// Sends an ACP request and reads the 128-byte reply header followed by streamed `!4s2I` elements until `\0\0\0\0` or EOF.
+    private func sendACPStream(_ packet: ACPPacket, to host: String, port: UInt16) async throws -> (UInt32, [ACPWireElement]) {
         #if canImport(Network)
         let encoded = packet.encode()
         let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: port) ?? 5009)
@@ -163,57 +233,120 @@ public final class TCPACPClient: ACPClient, @unchecked Sendable {
 
         return try await withCheckedThrowingContinuation { continuation in
             let queue = DispatchQueue(label: "com.airportexpress.acp")
-            final class ResumeGuard: @unchecked Sendable {
+            final class StreamState: @unchecked Sendable {
                 private let lock = NSLock()
                 private var done = false
-                func claim() -> Bool {
+                var buffer = Data()
+                var headerParsed = false
+                var errorCode: UInt32 = 0
+                var expectedBodySize: Int = 0
+
+                func finish(_ block: () -> Void) {
                     lock.lock()
                     defer { lock.unlock() }
-                    if done { return false }
+                    guard !done else { return }
                     done = true
-                    return true
+                    block()
                 }
             }
-            let guardObj = ResumeGuard()
+            let state = StreamState()
 
             queue.asyncAfter(deadline: .now() + timeoutSeconds) {
-                if guardObj.claim() {
+                state.finish {
                     connection.cancel()
                     continuation.resume(throwing: UserFacingError.connectionTimedOut())
                 }
             }
 
-            connection.stateUpdateHandler = { state in
-                switch state {
+            @Sendable func checkCompleteAndReadMore() {
+                if !state.headerParsed && state.buffer.count >= ACPPacket.headerSize {
+                    do {
+                        let hdr = try ACPPacket.decodeHeader(state.buffer, validateChecksum: false)
+                        state.headerParsed = true
+                        state.errorCode = hdr.errorCode
+                        state.expectedBodySize = hdr.bodySize
+                        state.buffer.removeFirst(ACPPacket.headerSize)
+                        if hdr.errorCode != 0 {
+                            state.finish {
+                                connection.cancel()
+                                continuation.resume(returning: (hdr.errorCode, []))
+                            }
+                            return
+                        }
+                    } catch {
+                        state.finish {
+                            connection.cancel()
+                            continuation.resume(throwing: error)
+                        }
+                        return
+                    }
+                }
+
+                if state.headerParsed {
+                    var offset = 0
+                    var reachedEnd = (state.expectedBodySize > 0 && state.buffer.count >= state.expectedBodySize)
+                    while offset + ACPWireElement.headerSize <= state.buffer.count {
+                        let nameBytes = Array(state.buffer[offset..<(offset + 4)])
+                        let size = Int(
+                            (UInt32(state.buffer[offset + 8]) << 24) |
+                            (UInt32(state.buffer[offset + 9]) << 16) |
+                            (UInt32(state.buffer[offset + 10]) << 8) |
+                            UInt32(state.buffer[offset + 11])
+                        )
+                        if nameBytes == [0, 0, 0, 0] && offset + ACPWireElement.headerSize + size <= state.buffer.count {
+                            reachedEnd = true
+                            break
+                        }
+                        offset += ACPWireElement.headerSize + size
+                    }
+                    if reachedEnd {
+                        let elements = ACPWireElement.decodeStream(state.buffer)
+                        state.finish {
+                            connection.cancel()
+                            continuation.resume(returning: (state.errorCode, elements))
+                        }
+                        return
+                    }
+                }
+
+                connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { data, _, isComplete, recvErr in
+                    if let data, !data.isEmpty {
+                        state.buffer.append(data)
+                    }
+                    if isComplete || recvErr != nil {
+                        if state.headerParsed {
+                            let elements = ACPWireElement.decodeStream(state.buffer)
+                            state.finish {
+                                connection.cancel()
+                                continuation.resume(returning: (state.errorCode, elements))
+                            }
+                        } else {
+                            state.finish {
+                                connection.cancel()
+                                continuation.resume(throwing: recvErr ?? ACPProtocolError.packetTooShort)
+                            }
+                        }
+                        return
+                    }
+                    checkCompleteAndReadMore()
+                }
+            }
+
+            connection.stateUpdateHandler = { connState in
+                switch connState {
                 case .ready:
                     connection.send(content: encoded, completion: .contentProcessed { sendErr in
                         if let sendErr {
-                            if guardObj.claim() {
+                            state.finish {
                                 connection.cancel()
                                 continuation.resume(throwing: sendErr)
                             }
                             return
                         }
-                        connection.receive(minimumIncompleteLength: ACPPacket.headerSize, maximumLength: 65_536) { data, _, _, recvErr in
-                            defer { connection.cancel() }
-                            if let recvErr {
-                                if guardObj.claim() { continuation.resume(throwing: recvErr) }
-                                return
-                            }
-                            guard let data, !data.isEmpty else {
-                                if guardObj.claim() { continuation.resume(throwing: ACPProtocolError.packetTooShort) }
-                                return
-                            }
-                            do {
-                                let decoded = try ACPPacket.decode(data)
-                                if guardObj.claim() { continuation.resume(returning: decoded) }
-                            } catch {
-                                if guardObj.claim() { continuation.resume(throwing: error) }
-                            }
-                        }
+                        checkCompleteAndReadMore()
                     })
                 case .failed(let err):
-                    if guardObj.claim() {
+                    state.finish {
                         connection.cancel()
                         continuation.resume(throwing: err)
                     }

@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
 public protocol FirmwareService: Sendable {
     func fetchCatalog(for modelIdentifier: String) async throws -> [FirmwarePackage]
     func verify(package: FirmwarePackage, for station: AirPortBaseStation) async throws -> FirmwareVerificationResult
@@ -13,6 +17,7 @@ public protocol FirmwareService: Sendable {
 }
 
 public final class DefaultFirmwareService: FirmwareService, @unchecked Sendable {
+    public static let catalogURL = URL(string: "https://apsu.apple.com/version.xml")!
     private static let firmwareMagic = Data("APPLE-FIRMWARE\0".utf8)
     private let safetyGuard: SafetyGuard
 
@@ -20,20 +25,69 @@ public final class DefaultFirmwareService: FirmwareService, @unchecked Sendable 
         self.safetyGuard = safetyGuard
     }
 
-    public func fetchCatalog(for modelIdentifier: String) async throws -> [FirmwarePackage] {
-        // Known final official versions for reference when offline or Apple catalog is retired.
-        if modelIdentifier == "AirPort10,115" {
-            return [
-                FirmwarePackage(
-                    source: .appleCatalog(version: "7.8.1"),
-                    targetModelIdentifier: "AirPort10,115",
-                    version: "7.8.1",
-                    sha256Digest: "catalog-lookup-required",
-                    sizeBytes: 0
-                )
-            ]
+    /// Extracts the numeric Apple AirPort product ID (e.g. `"AirPort10,115"` -> `"115"`).
+    public static func productID(for modelIdentifier: String) -> String {
+        if let comma = modelIdentifier.split(separator: ",").last, comma.allSatisfy(\.isNumber) {
+            return String(comma)
         }
-        return []
+        return modelIdentifier
+    }
+
+    /// Parses Apple's `version.xml` plist into sorted `FirmwarePackage` entries for the target model.
+    public static func parseCatalogPlist(_ data: Data, for modelIdentifier: String) throws -> [FirmwarePackage] {
+        var format = PropertyListSerialization.PropertyListFormat.xml
+        guard let root = try PropertyListSerialization.propertyList(from: data, options: [], format: &format) as? [String: Any],
+              let updates = root["firmwareUpdates"] as? [[String: Any]] else {
+            throw UserFacingError.firmwareVerificationFailed(reason: "The firmware catalog response could not be parsed.")
+        }
+
+        let targetProductID = productID(for: modelIdentifier)
+        var packages: [FirmwarePackage] = []
+
+        for entry in updates {
+            let pid = (entry["productID"] as? String) ?? (entry["productID"] as? Int).map(String.init) ?? ""
+            guard pid == targetProductID else { continue }
+            guard let version = entry["version"] as? String else { continue }
+            let size = (entry["sizeInBytes"] as? NSNumber)?.int64Value ?? 0
+            let location = (entry["location"] as? String).flatMap(URL.init(string:))
+            let isNewest = (entry["newest"] as? Bool) ?? false
+
+            packages.append(FirmwarePackage(
+                source: .appleCatalog(version: version),
+                targetModelIdentifier: modelIdentifier,
+                version: version,
+                sha256Digest: "catalog-lookup-required",
+                sizeBytes: size,
+                downloadURL: location,
+                isNewest: isNewest
+            ))
+        }
+
+        return packages.sorted { lhs, rhs in
+            if lhs.isNewest != rhs.isNewest { return lhs.isNewest }
+            return lhs.version.compare(rhs.version, options: .numeric) == .orderedDescending
+        }
+    }
+
+    public func fetchCatalog(for modelIdentifier: String) async throws -> [FirmwarePackage] {
+        do {
+            var request = URLRequest(url: Self.catalogURL)
+            request.timeoutInterval = 12
+            let (data, response) = try await URLSession.shared.data(for: request)
+            if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+                throw UserFacingError.unexpected(operation: "loading the official firmware catalog")
+            }
+            return try Self.parseCatalogPlist(data, for: modelIdentifier)
+        } catch let err as UserFacingError {
+            throw err
+        } catch {
+            throw UserFacingError(
+                code: "FIRMWARE_CATALOG_UNREACHABLE",
+                userTitle: "Firmware Catalog Unavailable",
+                userMessage: "Unable to load Apple's official firmware catalog right now.",
+                nextStep: "Check your internet connection and try again, or select a local .basebinary firmware file."
+            )
+        }
     }
 
     public func verify(package: FirmwarePackage, for station: AirPortBaseStation) async throws -> FirmwareVerificationResult {

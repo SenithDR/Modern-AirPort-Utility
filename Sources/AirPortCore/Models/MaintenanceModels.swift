@@ -94,12 +94,15 @@ public enum FirmwareSource: Sendable, Equatable {
     case appleCatalog(version: String)
 }
 
-public struct FirmwarePackage: Sendable, Equatable {
+public struct FirmwarePackage: Sendable, Equatable, Identifiable {
+    public var id: String { "\(targetModelIdentifier)-\(version)" }
     public let source: FirmwareSource
     public let targetModelIdentifier: String
     public let version: String
     public let sha256Digest: String
     public let sizeBytes: Int64
+    public let downloadURL: URL?
+    public let isNewest: Bool
     public let rawData: Data
 
     public init(
@@ -108,6 +111,8 @@ public struct FirmwarePackage: Sendable, Equatable {
         version: String,
         sha256Digest: String,
         sizeBytes: Int64,
+        downloadURL: URL? = nil,
+        isNewest: Bool = false,
         rawData: Data = Data()
     ) {
         self.source = source
@@ -115,6 +120,8 @@ public struct FirmwarePackage: Sendable, Equatable {
         self.version = version
         self.sha256Digest = sha256Digest
         self.sizeBytes = sizeBytes
+        self.downloadURL = downloadURL
+        self.isNewest = isNewest
         self.rawData = rawData
     }
 }

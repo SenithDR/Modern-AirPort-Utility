@@ -46,6 +46,9 @@ public final class AppViewModel {
     public var airPlayDiagnostics: AirPlayEndpointDiagnostics?
     public var deviceLogs: [String] = []
     public var firmwareVerification: FirmwareVerificationResult?
+    public var firmwareCatalog: [FirmwarePackage] = []
+    public var isLoadingCatalog: Bool = false
+    public var catalogStatusMessage: String?
     public var pendingChangeSet: PendingChangeSet?
     public var pendingActionKind: PendingActionKind?
     public var activeError: UserFacingError?
@@ -186,12 +189,41 @@ public final class AppViewModel {
             }
 
             let refreshed = try await inspectionService.fetchSummary(session: session)
-            if let idx = devices.firstIndex(where: { $0.id == refreshed.id || $0.ipAddress == refreshed.ipAddress }) {
-                devices[idx] = refreshed
+            if let idx = devices.firstIndex(where: {
+                $0.id == refreshed.id ||
+                ($0.macAddress != nil && $0.macAddress == refreshed.macAddress) ||
+                $0.ipAddress == refreshed.ipAddress
+            }) {
+                let existing = devices[idx]
+                let merged = AirPortBaseStation(
+                    id: existing.id,
+                    name: refreshed.name,
+                    modelIdentifier: refreshed.modelIdentifier,
+                    ipAddress: station.ipAddress,
+                    hostname: existing.hostname ?? refreshed.hostname,
+                    macAddress: refreshed.macAddress ?? existing.macAddress,
+                    firmwareVersion: refreshed.firmwareVersion,
+                    airPlaySpeakerName: refreshed.airPlaySpeakerName ?? existing.airPlaySpeakerName,
+                    connectionPath: refreshed.connectionPath,
+                    warnings: refreshed.warnings,
+                    isHomeKitManaged: refreshed.isHomeKitManaged
+                )
+                devices[idx] = merged
+                selectedDeviceID = merged.id
+                activeSession = ACPSession(
+                    deviceId: merged.id,
+                    host: session.host,
+                    port: session.port,
+                    modelIdentifier: session.modelIdentifier,
+                    firmwareVersion: session.firmwareVersion,
+                    macAddress: session.macAddress,
+                    headerKey: session.headerKey,
+                    openedAt: session.openedAt
+                )
             } else {
                 devices.append(refreshed)
+                selectedDeviceID = refreshed.id
             }
-            selectedDeviceID = refreshed.id
 
             let props = try await acpClient.readProperties(session: session)
             activeSnapshot = DeviceConfigurationSnapshot(
@@ -337,15 +369,39 @@ public final class AppViewModel {
     }
 
     public func checkFirmwareCatalog(for station: AirPortBaseStation) async {
+        activeError = nil
+        isLoadingCatalog = true
+        catalogStatusMessage = "Checking Apple's official firmware catalog..."
+        defer { isLoadingCatalog = false }
+
         do {
             let catalog = try await firmwareService.fetchCatalog(for: station.modelIdentifier)
-            if let pkg = catalog.first {
-                statusMessage = "Latest catalog firmware for \(station.modelDisplayName): \(pkg.version)."
+            firmwareCatalog = catalog
+            if let newest = catalog.first {
+                catalogStatusMessage = "Loaded \(catalog.count) firmware releases for \(station.modelDisplayName). Latest: \(newest.version)."
+                statusMessage = catalogStatusMessage
             } else {
-                statusMessage = "No catalog firmware entries available for this model."
+                catalogStatusMessage = "No catalog firmware entries available for \(station.modelDisplayName)."
             }
+        } catch let err as UserFacingError {
+            activeError = err
+            catalogStatusMessage = err.userMessage
+            await errorLogStore.recordError(
+                operation: "firmware.catalog",
+                deviceIdentifier: station.modelIdentifier,
+                error: err,
+                diagnosticDetail: err.userMessage
+            )
         } catch {
-            activeError = .unexpected(operation: "checking firmware catalog")
+            let friendly = UserFacingError.unexpected(operation: "checking firmware catalog")
+            activeError = friendly
+            catalogStatusMessage = friendly.userMessage
+            await errorLogStore.recordError(
+                operation: "firmware.catalog",
+                deviceIdentifier: station.modelIdentifier,
+                error: friendly,
+                diagnosticDetail: String(describing: error)
+            )
         }
     }
 

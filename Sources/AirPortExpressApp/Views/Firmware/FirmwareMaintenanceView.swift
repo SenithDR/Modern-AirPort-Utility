@@ -5,6 +5,9 @@ public struct FirmwareMaintenanceView: View {
     public let station: AirPortBaseStation
     public let isAuthenticated: Bool
     public let verification: FirmwareVerificationResult?
+    public let catalogPackages: [FirmwarePackage]
+    public let isLoadingCatalog: Bool
+    public let catalogStatusMessage: String?
     public let onCheckCatalog: () -> Void
     public let onSelectLocalFile: () -> Void
     public let onFlashConfirmed: () -> Void
@@ -15,6 +18,9 @@ public struct FirmwareMaintenanceView: View {
         station: AirPortBaseStation,
         isAuthenticated: Bool,
         verification: FirmwareVerificationResult?,
+        catalogPackages: [FirmwarePackage] = [],
+        isLoadingCatalog: Bool = false,
+        catalogStatusMessage: String? = nil,
         onCheckCatalog: @escaping () -> Void,
         onSelectLocalFile: @escaping () -> Void,
         onFlashConfirmed: @escaping () -> Void
@@ -22,6 +28,9 @@ public struct FirmwareMaintenanceView: View {
         self.station = station
         self.isAuthenticated = isAuthenticated
         self.verification = verification
+        self.catalogPackages = catalogPackages
+        self.isLoadingCatalog = isLoadingCatalog
+        self.catalogStatusMessage = catalogStatusMessage
         self.onCheckCatalog = onCheckCatalog
         self.onSelectLocalFile = onSelectLocalFile
         self.onFlashConfirmed = onFlashConfirmed
@@ -59,14 +68,71 @@ public struct FirmwareMaintenanceView: View {
                 )
 
                 GroupBox("Firmware Source") {
-                    HStack(spacing: 12) {
-                        Button("Select Local Firmware File...", action: onSelectLocalFile)
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 12) {
+                            Button("Select Local Firmware File...", action: onSelectLocalFile)
+                                .buttonStyle(.bordered)
+                            Button {
+                                onCheckCatalog()
+                            } label: {
+                                if isLoadingCatalog {
+                                    ProgressView()
+                                        .controlSize(.small)
+                                } else {
+                                    Text("Check Official Catalog")
+                                }
+                            }
                             .buttonStyle(.bordered)
-                        Button("Check Official Catalog", action: onCheckCatalog)
-                            .buttonStyle(.bordered)
-                        Spacer()
+                            .disabled(isLoadingCatalog)
+                            Spacer()
+                        }
+
+                        if let catalogStatusMessage {
+                            Text(catalogStatusMessage)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                     .padding(8)
+                }
+
+                if !catalogPackages.isEmpty {
+                    GroupBox("Official Apple Firmware Catalog (\(station.modelDisplayName))") {
+                        VStack(alignment: .leading, spacing: 8) {
+                            ForEach(catalogPackages) { pkg in
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        HStack(spacing: 8) {
+                                            Text("Version \(pkg.version)")
+                                                .font(.subheadline.weight(.medium))
+                                            if pkg.isNewest {
+                                                Text("Newest")
+                                                    .font(.caption2.weight(.semibold))
+                                                    .padding(.horizontal, 6)
+                                                    .padding(.vertical, 2)
+                                                    .background(.green.opacity(0.18), in: Capsule())
+                                            }
+                                            if pkg.version == station.firmwareVersion {
+                                                Text("Installed")
+                                                    .font(.caption2.weight(.semibold))
+                                                    .padding(.horizontal, 6)
+                                                    .padding(.vertical, 2)
+                                                    .background(.blue.opacity(0.18), in: Capsule())
+                                            }
+                                        }
+                                        Text(formattedSize(pkg.sizeBytes))
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                }
+                                if pkg.id != catalogPackages.last?.id {
+                                    Divider()
+                                }
+                            }
+                        }
+                        .padding(8)
+                    }
                 }
 
                 if let verification {
@@ -114,5 +180,11 @@ public struct FirmwareMaintenanceView: View {
             }
             .padding(24)
         }
+    }
+
+    private func formattedSize(_ bytes: Int64) -> String {
+        guard bytes > 0 else { return "Size unavailable" }
+        let mb = Double(bytes) / 1_048_576.0
+        return String(format: "%.2f MB", mb)
     }
 }

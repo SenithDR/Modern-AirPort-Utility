@@ -7,6 +7,9 @@ public enum ACPPropertyKey {
     public static let baseStationPassword = "syPW"
     public static let firmwareVersion = "syVs"
     public static let modelCode = "syAP"
+    public static let wanMAC = "waMA"
+    public static let uptime = "syUT"
+    public static let reboot = "acRB"
     public static let allowSetupOverWAN = "syWA"
     public static let timeZone = "syTZ"
     public static let ntpServer = "syNT"
@@ -74,6 +77,14 @@ public enum ACPPropertyKey {
         wirelessPassphrase,
         snmpCommunity
     ]
+
+    /// Standard read-only property list queried during AirPort Express inspection.
+    public static let standardReadKeys: [String] = [
+        baseStationName, modelCode, firmwareVersion, wanMAC, uptime,
+        airPlayEnabled, airPlaySpeakerName, airPlayOverWAN, homeKitManaged,
+        wirelessMode, wirelessSSID, routerMode,
+        snmpEnabled, syslogEnabled, syslogServer, statusLEDMode, transmitPower
+    ]
 }
 
 public enum ACPPropertyValue: Sendable, Equatable {
@@ -102,9 +113,138 @@ public enum ACPPropertyValue: Sendable, Equatable {
         case .data(let d): return "\(d.count) bytes"
         }
     }
+
+    /// Encodes a property value into raw ACP wire bytes for `setprop`.
+    public func toWireBytes() -> Data {
+        switch self {
+        case .string(let s):
+            var d = Data(s.utf8)
+            d.append(0)
+            return d
+        case .int32(let i):
+            var be = i.bigEndian
+            return withUnsafeBytes(of: &be) { Data($0) }
+        case .uint32(let u):
+            var be = u.bigEndian
+            return withUnsafeBytes(of: &be) { Data($0) }
+        case .bool(let b):
+            var be = UInt32(b ? 1 : 0).bigEndian
+            return withUnsafeBytes(of: &be) { Data($0) }
+        case .data(let d):
+            return d
+        }
+    }
+
+    /// Decodes raw ACP wire bytes into a typed `ACPPropertyValue` based on the 4-char key.
+    public static func fromWireBytes(_ data: Data, forKey key: String) -> ACPPropertyValue {
+        switch key {
+        case ACPPropertyKey.modelCode, ACPPropertyKey.uptime, ACPPropertyKey.wirelessMode,
+             ACPPropertyKey.routerMode, ACPPropertyKey.statusLEDMode, ACPPropertyKey.transmitPower,
+             ACPPropertyKey.syslogPort, ACPPropertyKey.multicastRate, ACPPropertyKey.dhcpLeaseMinutes:
+            if data.count >= 4 {
+                let u = (UInt32(data[0]) << 24) | (UInt32(data[1]) << 16) | (UInt32(data[2]) << 8) | UInt32(data[3])
+                return .uint32(u)
+            } else if data.count == 1 {
+                return .uint32(UInt32(data[0]))
+            }
+            return .data(data)
+        case ACPPropertyKey.airPlayEnabled, ACPPropertyKey.airPlayOverWAN, ACPPropertyKey.homeKitManaged,
+             ACPPropertyKey.snmpEnabled, ACPPropertyKey.snmpOverWAN, ACPPropertyKey.syslogEnabled,
+             ACPPropertyKey.allowSetupOverWAN, ACPPropertyKey.diagnosticsEnabled, ACPPropertyKey.wirelessHidden,
+             ACPPropertyKey.wirelessGuestEnabled, ACPPropertyKey.natPMPEnabled, ACPPropertyKey.igmpSnoopingEnabled,
+             ACPPropertyKey.interferenceRobustness, ACPPropertyKey.printerSharingEnabled, ACPPropertyKey.wpsEnabled,
+             ACPPropertyKey.diskSharingEnabled:
+            if data.count == 1 {
+                return .bool(data[0] != 0)
+            } else if data.count >= 4 {
+                let u = (UInt32(data[0]) << 24) | (UInt32(data[1]) << 16) | (UInt32(data[2]) << 8) | UInt32(data[3])
+                return .bool(u != 0)
+            }
+            return .bool(false)
+        case ACPPropertyKey.wanMAC:
+            if data.count == 6 {
+                let mac = data.map { String(format: "%02X", $0) }.joined(separator: ":")
+                return .string(mac)
+            }
+            return .data(data)
+        default:
+            var trimmed = data
+            while trimmed.last == 0 {
+                trimmed.removeLast()
+            }
+            if let str = String(data: trimmed, encoding: .utf8) {
+                return .string(str.trimmingCharacters(in: .newlines))
+            }
+            return .data(data)
+        }
+    }
 }
 
-/// Deterministic binary encoder/decoder for 4-character typed ACP property dictionaries.
+/// Real ACP wire element (`!4s2I` = 12-byte header + raw value bytes) plus internal typed codec.
+public struct ACPWireElement: Sendable, Equatable {
+    public static let headerSize = 12
+
+    public let name: String
+    public let flags: UInt32
+    public let data: Data
+
+    public init(name: String, flags: UInt32 = 0, data: Data) {
+        self.name = name
+        self.flags = flags
+        self.data = data
+    }
+
+    public func encode() -> Data {
+        var out = Data()
+        out.reserveCapacity(Self.headerSize + data.count)
+        let nameBytes = Array(name.utf8.prefix(4))
+        var padded = [UInt8](repeating: 0, count: 4)
+        for i in 0..<nameBytes.count { padded[i] = nameBytes[i] }
+        out.append(contentsOf: padded)
+
+        var fBE = flags.bigEndian
+        var sBE = UInt32(data.count).bigEndian
+        withUnsafeBytes(of: &fBE) { out.append(contentsOf: $0) }
+        withUnsafeBytes(of: &sBE) { out.append(contentsOf: $0) }
+        out.append(data)
+        return out
+    }
+
+    /// Builds a `getprop` request body for the given 4-char property names.
+    public static func encodeGetPropRequest(names: [String]) -> Data {
+        var body = Data()
+        for name in names {
+            body.append(ACPWireElement(name: name, flags: 0, data: Data([0, 0, 0, 0])).encode())
+        }
+        return body
+    }
+
+    /// Parses a complete sequence of wire elements from a reply buffer until the `\0\0\0\0` end marker.
+    public static func decodeStream(_ data: Data) -> [ACPWireElement] {
+        var elements: [ACPWireElement] = []
+        var offset = 0
+        while offset + Self.headerSize <= data.count {
+            let nameBytes = Array(data[offset..<(offset + 4)])
+            let flags = (UInt32(data[offset + 4]) << 24) | (UInt32(data[offset + 5]) << 16) | (UInt32(data[offset + 6]) << 8) | UInt32(data[offset + 7])
+            let size = Int((UInt32(data[offset + 8]) << 24) | (UInt32(data[offset + 9]) << 16) | (UInt32(data[offset + 10]) << 8) | UInt32(data[offset + 11]))
+            offset += Self.headerSize
+
+            if nameBytes == [0, 0, 0, 0] {
+                break
+            }
+            guard offset + size <= data.count else {
+                break
+            }
+            let payload = Data(data[offset..<(offset + size)])
+            offset += size
+            let name = String(bytes: nameBytes, encoding: .isoLatin1) ?? ""
+            elements.append(ACPWireElement(name: name, flags: flags, data: payload))
+        }
+        return elements
+    }
+}
+
+/// Deterministic binary encoder/decoder for 4-character typed ACP property dictionaries (used by internal fixtures/tests).
 public enum ACPPropertyCodec {
     public static func encode(_ properties: [String: ACPPropertyValue]) throws -> Data {
         var out = Data()
@@ -133,8 +273,8 @@ public enum ACPPropertyCodec {
                 payload = d
             }
 
-            let lenBE = UInt32(payload.count).bigEndian
-            withUnsafeBytes(of: lenBE) { out.append(contentsOf: $0) }
+            var lenBE = UInt32(payload.count).bigEndian
+            withUnsafeBytes(of: &lenBE) { out.append(contentsOf: $0) }
             out.append(payload)
         }
         return out
