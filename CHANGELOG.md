@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-## [0.1.0-alpha] - 2027-01-01
+## [1.0.0-alpha] - 2027-01-01
 
 ### Fixed
 - **Encrypted ACP Configuration Writes (`AirPortCore`, `AirPortExpressApp`)**: Implemented clean-room `CFB0Encoder`, pure-Swift `SRPBigUInt` AppleSRP SRP-6a authentication (`0x1A`), PBKDF2-HMAC-SHA1 key derivation, stateful AES-128-CTR framing, and encrypted `acpd.parseDirtyPlist` / `acpd.setDirtyPlist` RPC writes (`0x19`) required by AirPort 7.8.1 firmware, resolving `packetTooShort` failures when saving changes. Filtered write payloads to changed fields only and added graceful post-write read-back retries.
