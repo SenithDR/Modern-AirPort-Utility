@@ -43,8 +43,12 @@ public struct BaseStationSettingsView: View {
 
                 GroupBox("Time and Diagnostics") {
                     VStack(alignment: .leading, spacing: 12) {
-                        TextField("Time Zone", text: $config.timeZoneIdentifier)
-                            .textFieldStyle(.roundedBorder)
+                        Picker("Time Zone", selection: $config.timeZoneIdentifier) {
+                            ForEach(availableTimeZones, id: \.self) { identifier in
+                                Text(formattedTimeZoneLabel(for: identifier))
+                                    .tag(identifier)
+                            }
+                        }
                         TextField("NTP Time Server", text: $config.ntpServer)
                             .textFieldStyle(.roundedBorder)
                         Toggle("Save diagnostics and usage information", isOn: $config.saveDiagnosticsAndUsage)
@@ -52,6 +56,11 @@ public struct BaseStationSettingsView: View {
                     .padding(8)
                 }
                 .disabled(!isAuthenticated)
+                .onAppear {
+                    if config.timeZoneIdentifier.isEmpty {
+                        config.timeZoneIdentifier = TimeZone.current.identifier
+                    }
+                }
 
                 if let validationError {
                     Text(validationError).font(.caption).foregroundStyle(.red)
@@ -77,5 +86,28 @@ public struct BaseStationSettingsView: View {
             }
             .padding(24)
         }
+    }
+
+    private var availableTimeZones: [String] {
+        var ids = TimeZone.knownTimeZoneIdentifiers
+        let current = config.timeZoneIdentifier.isEmpty ? TimeZone.current.identifier : config.timeZoneIdentifier
+        if !ids.contains(current) {
+            ids.append(current)
+        }
+        return ids.sorted()
+    }
+
+    private func formattedTimeZoneLabel(for identifier: String) -> String {
+        guard let tz = TimeZone(identifier: identifier) else { return identifier }
+        let seconds = tz.secondsFromGMT()
+        let sign = seconds >= 0 ? "+" : "-"
+        let absSeconds = abs(seconds)
+        let hours = absSeconds / 3600
+        let minutes = (absSeconds % 3600) / 60
+        let offset = minutes == 0
+            ? String(format: "GMT%@%d", sign, hours)
+            : String(format: "GMT%@%d:%02d", sign, hours, minutes)
+        let readable = identifier.replacingOccurrences(of: "_", with: " ")
+        return "\(readable) (\(offset))"
     }
 }

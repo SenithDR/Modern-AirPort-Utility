@@ -121,12 +121,29 @@ public struct AdvancedOptionsView: View {
                             .foregroundStyle(.orange)
 
                         ForEach(config.rawProperties) { prop in
-                            HStack {
-                                Text(prop.key).font(.caption.monospaced().weight(.semibold))
-                                Text(prop.typeName).font(.caption2).foregroundStyle(.secondary)
-                                Spacer()
-                                Text(prop.displayValue).font(.caption.monospaced())
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                    Text(prop.key)
+                                        .font(.caption.monospaced().weight(.semibold))
+                                    if !prop.label.isEmpty && prop.label != prop.key {
+                                        Text(prop.label)
+                                            .font(.caption.weight(.medium))
+                                    }
+                                    Text(prop.typeName)
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                    Spacer()
+                                    Text(prop.displayValue)
+                                        .font(.caption.monospaced())
+                                        .textSelection(.enabled)
+                                }
+                                if !prop.summary.isEmpty {
+                                    Text(prop.summary)
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
                             }
+                            .padding(.vertical, 2)
                         }
 
                         Divider()

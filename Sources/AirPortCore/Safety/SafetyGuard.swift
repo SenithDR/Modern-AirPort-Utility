@@ -148,14 +148,18 @@ public actor DefaultSafetyGuard: SafetyGuard {
             let oldVal = current.properties[key]
             let newVal = proposedProperties[key]
             guard oldVal != newVal else { continue }
+            if oldVal == nil, case .string(let s) = newVal, s.isEmpty {
+                continue
+            }
 
             let isSensitive = ACPPropertyKey.sensitiveKeys.contains(key)
+            let meta = ACPPropertyCatalog.metadata(for: key)
             diffs.append(ConfigurationDiffItem(
-                section: sectionName(for: key),
+                section: meta.section,
                 fieldKey: key,
-                fieldLabel: friendlyLabel(for: key),
-                oldDisplayValue: isSensitive ? (oldVal == nil ? "Not set" : "[REDACTED]") : (oldVal?.displayString ?? "Not set"),
-                newDisplayValue: isSensitive ? (newVal == nil ? "Cleared" : "[REDACTED]") : (newVal?.displayString ?? "Removed"),
+                fieldLabel: meta.label,
+                oldDisplayValue: isSensitive ? (oldVal == nil ? "Not set" : "[REDACTED]") : ACPPropertyCatalog.formatValue(oldVal, forKey: key),
+                newDisplayValue: isSensitive ? (newVal == nil ? "Cleared" : "[REDACTED]") : (newVal == nil ? "Removed" : ACPPropertyCatalog.formatValue(newVal, forKey: key)),
                 isSensitive: isSensitive
             ))
         }

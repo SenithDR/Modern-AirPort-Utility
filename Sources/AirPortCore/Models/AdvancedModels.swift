@@ -76,13 +76,25 @@ public struct StaticRoute: Sendable, Equatable, Codable, Identifiable {
 public struct RawPropertyEntry: Sendable, Equatable, Codable, Identifiable {
     public var id: String { key }
     public let key: String
+    public let label: String
+    public let summary: String
     public let typeName: String
     public let displayValue: String
     public let isSensitive: Bool
     public let isReadOnly: Bool
 
-    public init(key: String, typeName: String, displayValue: String, isSensitive: Bool, isReadOnly: Bool = false) {
+    public init(
+        key: String,
+        label: String = "",
+        summary: String = "",
+        typeName: String,
+        displayValue: String,
+        isSensitive: Bool,
+        isReadOnly: Bool = false
+    ) {
         self.key = key
+        self.label = label
+        self.summary = summary
         self.typeName = typeName
         self.displayValue = isSensitive ? "[REDACTED]" : displayValue
         self.isSensitive = isSensitive

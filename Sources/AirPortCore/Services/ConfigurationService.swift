@@ -60,6 +60,10 @@ public final class DefaultConfigurationService: ConfigurationService, @unchecked
 
     public static func encodeCoreUpdates(from config: CoreConfigurationSnapshot) throws -> [String: ACPPropertyValue] {
         try config.validate()
+        return encodeCoreDictionary(from: config)
+    }
+
+    private static func encodeCoreDictionary(from config: CoreConfigurationSnapshot) -> [String: ACPPropertyValue] {
         var updates: [String: ACPPropertyValue] = [
             ACPPropertyKey.baseStationName: .string(config.baseStation.name.trimmingCharacters(in: .whitespacesAndNewlines)),
             ACPPropertyKey.allowSetupOverWAN: .bool(config.baseStation.allowSetupOverWAN),
@@ -110,10 +114,14 @@ public final class DefaultConfigurationService: ConfigurationService, @unchecked
     }
 
     public func stageCoreUpdate(current: DeviceConfigurationSnapshot, proposed: CoreConfigurationSnapshot) async throws -> PendingChangeSet {
-        let updates = try Self.encodeCoreUpdates(from: proposed)
+        let baseline = Self.decodeCoreConfig(from: current.properties)
+        let baselineEncoded = Self.encodeCoreDictionary(from: baseline)
+        let proposedEncoded = try Self.encodeCoreUpdates(from: proposed)
         var merged = current.properties
-        for (k, v) in updates {
-            merged[k] = v
+        for (key, value) in proposedEncoded {
+            if baselineEncoded[key] != value {
+                merged[key] = value
+            }
         }
         return await safetyGuard.previewChanges(current: current, proposedProperties: merged, action: .applyConfiguration)
     }

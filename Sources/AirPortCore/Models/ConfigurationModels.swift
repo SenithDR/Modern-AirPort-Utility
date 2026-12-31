@@ -141,7 +141,7 @@ public struct BaseStationConfiguration: Sendable, Equatable {
         hasBaseStationPassword: Bool = true,
         newPassword: SecretValue? = nil,
         allowSetupOverWAN: Bool = false,
-        timeZoneIdentifier: String = "UTC",
+        timeZoneIdentifier: String = TimeZone.current.identifier,
         ntpServer: String = "time.apple.com",
         saveDiagnosticsAndUsage: Bool = false,
         rememberPasswordInOSStore: Bool = false

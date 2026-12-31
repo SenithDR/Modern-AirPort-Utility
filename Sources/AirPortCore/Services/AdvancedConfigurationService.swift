@@ -41,6 +41,7 @@ public final class DefaultAdvancedConfigurationService: AdvancedConfigurationSer
 
         let rawEntries = properties.keys.sorted().compactMap { key -> RawPropertyEntry? in
             guard let val = properties[key] else { return nil }
+            let meta = ACPPropertyCatalog.metadata(for: key)
             let sensitive = ACPPropertyKey.sensitiveKeys.contains(key)
             let typeName: String
             switch val {
@@ -50,14 +51,11 @@ public final class DefaultAdvancedConfigurationService: AdvancedConfigurationSer
             case .bool: typeName = "Bool"
             case .data: typeName = "Data"
             }
-            let displayValue: String
-            if key == ACPPropertyKey.profileBlob, case let .data(d) = val {
-                displayValue = "CFB0 Profile (\(d.count) bytes)"
-            } else {
-                displayValue = val.displayString
-            }
+            let displayValue = ACPPropertyCatalog.formatValue(val, forKey: key)
             return RawPropertyEntry(
                 key: key,
+                label: meta.label,
+                summary: meta.description,
                 typeName: typeName,
                 displayValue: displayValue,
                 isSensitive: sensitive,
@@ -85,20 +83,42 @@ public final class DefaultAdvancedConfigurationService: AdvancedConfigurationSer
     }
 
     public func stageAdvancedUpdate(current: DeviceConfigurationSnapshot, proposed: AdvancedConfiguration) async throws -> PendingChangeSet {
+        let baseline = Self.decodeAdvancedConfig(from: current.properties)
         var merged = current.properties
-        merged[ACPPropertyKey.snmpEnabled] = .bool(proposed.snmp.isEnabled)
-        merged[ACPPropertyKey.snmpOverWAN] = .bool(proposed.snmp.allowOverWAN)
-        if let comm = proposed.snmp.communityString, !comm.isEmpty {
+
+        if proposed.snmp.isEnabled != baseline.snmp.isEnabled {
+            merged[ACPPropertyKey.snmpEnabled] = .bool(proposed.snmp.isEnabled)
+        }
+        if proposed.snmp.allowOverWAN != baseline.snmp.allowOverWAN {
+            merged[ACPPropertyKey.snmpOverWAN] = .bool(proposed.snmp.allowOverWAN)
+        }
+        if let comm = proposed.snmp.communityString, !comm.isEmpty, comm != baseline.snmp.communityString {
             merged[ACPPropertyKey.snmpCommunity] = .string(comm.unsafeRawValue)
         }
-        merged[ACPPropertyKey.syslogEnabled] = .bool(proposed.remoteSyslog.isEnabled)
-        merged[ACPPropertyKey.syslogServer] = .string(proposed.remoteSyslog.serverHost)
-        merged[ACPPropertyKey.syslogPort] = .uint32(UInt32(proposed.remoteSyslog.port))
-        merged[ACPPropertyKey.statusLEDMode] = .uint32(proposed.statusLEDMode.rawValue)
-        merged[ACPPropertyKey.transmitPower] = .uint32(UInt32(proposed.radioTuning.transmitPowerPercent))
-        merged[ACPPropertyKey.multicastRate] = .uint32(UInt32(proposed.radioTuning.multicastRateMbps))
-        merged[ACPPropertyKey.interferenceRobustness] = .bool(proposed.radioTuning.interferenceRobustness)
-        merged[ACPPropertyKey.ethernetSpeedDuplex] = .string(proposed.ethernetPort.speedDuplex)
+        if proposed.remoteSyslog.isEnabled != baseline.remoteSyslog.isEnabled {
+            merged[ACPPropertyKey.syslogEnabled] = .bool(proposed.remoteSyslog.isEnabled)
+        }
+        if proposed.remoteSyslog.serverHost != baseline.remoteSyslog.serverHost {
+            merged[ACPPropertyKey.syslogServer] = .string(proposed.remoteSyslog.serverHost)
+        }
+        if proposed.remoteSyslog.port != baseline.remoteSyslog.port {
+            merged[ACPPropertyKey.syslogPort] = .uint32(UInt32(proposed.remoteSyslog.port))
+        }
+        if proposed.statusLEDMode != baseline.statusLEDMode {
+            merged[ACPPropertyKey.statusLEDMode] = .uint32(proposed.statusLEDMode.rawValue)
+        }
+        if proposed.radioTuning.transmitPowerPercent != baseline.radioTuning.transmitPowerPercent {
+            merged[ACPPropertyKey.transmitPower] = .uint32(UInt32(proposed.radioTuning.transmitPowerPercent))
+        }
+        if proposed.radioTuning.multicastRateMbps != baseline.radioTuning.multicastRateMbps {
+            merged[ACPPropertyKey.multicastRate] = .uint32(UInt32(proposed.radioTuning.multicastRateMbps))
+        }
+        if proposed.radioTuning.interferenceRobustness != baseline.radioTuning.interferenceRobustness {
+            merged[ACPPropertyKey.interferenceRobustness] = .bool(proposed.radioTuning.interferenceRobustness)
+        }
+        if proposed.ethernetPort.speedDuplex != baseline.ethernetPort.speedDuplex {
+            merged[ACPPropertyKey.ethernetSpeedDuplex] = .string(proposed.ethernetPort.speedDuplex)
+        }
 
         return await safetyGuard.previewChanges(current: current, proposedProperties: merged, action: .applyConfiguration)
     }

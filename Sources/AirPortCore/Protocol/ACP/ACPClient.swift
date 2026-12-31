@@ -212,6 +212,21 @@ public final class TCPACPClient: ACPClient, @unchecked Sendable {
                let ntp = restore["ntSV"]?.stringValue, !ntp.isEmpty {
                 out[ACPPropertyKey.ntpServer] = .string(ntp)
             }
+            if out[ACPPropertyKey.timeZone] == nil,
+               let zoneName = restore["timz"]?.dictionaryValue?["zoneName"]?.stringValue, !zoneName.isEmpty {
+                out[ACPPropertyKey.timeZone] = .string(zoneName)
+            }
+            if out[ACPPropertyKey.ipv6Mode] == nil {
+                let cfg = restore["6cfg"]?.uintValue
+                let auto = restore["6aut"]?.boolValue
+                if cfg == 0 {
+                    out[ACPPropertyKey.ipv6Mode] = .string(IPv6Mode.linkLocalOnly.rawValue)
+                } else if auto == true {
+                    out[ACPPropertyKey.ipv6Mode] = .string(IPv6Mode.automatically.rawValue)
+                } else if auto == false {
+                    out[ACPPropertyKey.ipv6Mode] = .string(IPv6Mode.manually.rawValue)
+                }
+            }
             if out[ACPPropertyKey.routerMode] == nil {
                 if let bsRM = restore["bsRM"]?.uintValue {
                     switch bsRM {
@@ -219,6 +234,14 @@ public final class TCPACPClient: ACPClient, @unchecked Sendable {
                     case 1: out[ACPPropertyKey.routerMode] = .uint32(RouterMode.dhcpOnly.rawValue)
                     case 3: out[ACPPropertyKey.routerMode] = .uint32(RouterMode.bridgeMode.rawValue)
                     default: break
+                    }
+                } else if let raNA = restore["raNA"]?.boolValue, let raDS = restore["raDS"]?.boolValue {
+                    if raNA {
+                        out[ACPPropertyKey.routerMode] = .uint32(RouterMode.dhcpAndNAT.rawValue)
+                    } else if raDS {
+                        out[ACPPropertyKey.routerMode] = .uint32(RouterMode.dhcpOnly.rawValue)
+                    } else {
+                        out[ACPPropertyKey.routerMode] = .uint32(RouterMode.bridgeMode.rawValue)
                     }
                 } else if let raTr = restore["raTr"]?.uintValue {
                     if raTr == 0 {

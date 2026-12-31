@@ -74,4 +74,31 @@ struct SafetyGuardTests {
             Issue.record("Unexpected error: \(error)")
         }
     }
+
+    @Test("stageCoreUpdate emits only changed fields with readable labels and values")
+    func stageCoreUpdateOnlyEmitsRealDiffs() async throws {
+        let safety = DefaultSafetyGuard()
+        let service = DefaultConfigurationService(
+            acpClient: TCPACPClient(safetyGuard: safety, errorLogStore: FileErrorLogStore()),
+            safetyGuard: safety
+        )
+        let current = DeviceConfigurationSnapshot(
+            deviceId: "a1392-1",
+            snapshotVersion: "v1",
+            properties: [
+                ACPPropertyKey.baseStationName: .string("Example Base Station"),
+                ACPPropertyKey.routerMode: .uint32(RouterMode.bridgeMode.rawValue)
+            ]
+        )
+        var proposed = DefaultConfigurationService.decodeCoreConfig(from: current.properties)
+        proposed.network.routerMode = .dhcpAndNAT
+
+        let changeSet = try await service.stageCoreUpdate(current: current, proposed: proposed)
+        #expect(changeSet.diffs.count == 1)
+        #expect(changeSet.diffs[0].fieldKey == ACPPropertyKey.routerMode)
+        #expect(changeSet.diffs[0].fieldLabel == "Router Mode")
+        #expect(changeSet.diffs[0].oldDisplayValue == "Off (Bridge Mode)")
+        #expect(changeSet.diffs[0].newDisplayValue == "DHCP and NAT")
+        #expect(changeSet.diffs[0].section == "Network")
+    }
 }

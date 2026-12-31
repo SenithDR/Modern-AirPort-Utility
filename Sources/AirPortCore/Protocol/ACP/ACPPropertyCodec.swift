@@ -402,3 +402,209 @@ public enum ACPPropertyCodec {
         return result
     }
 }
+
+public struct ACPPropertyMetadata: Sendable, Equatable {
+    public let key: String
+    public let label: String
+    public let description: String
+    public let section: String
+
+    public init(key: String, label: String, description: String, section: String) {
+        self.key = key
+        self.label = label
+        self.description = description
+        self.section = section
+    }
+}
+
+/// Centralized plain-English labels, descriptions, sections, and readable value formatting
+/// for AirPort Configuration Protocol (ACP) property keys.
+public enum ACPPropertyCatalog {
+    private static let entries: [String: ACPPropertyMetadata] = {
+        let list: [ACPPropertyMetadata] = [
+            // Base Station identity & system
+            .init(key: "syNm", label: "Base Station Name", description: "Friendly name shown for this AirPort device on your network.", section: "Base Station"),
+            .init(key: "syPW", label: "Base Station Password", description: "Administrator password required to configure this base station.", section: "Base Station"),
+            .init(key: "syVs", label: "Firmware Version", description: "Installed AirPort firmware software version.", section: "Base Station"),
+            .init(key: "syAP", label: "Model Code", description: "Numeric Apple AirPort hardware identifier (for example, 115 for AirPort Express A1392).", section: "Base Station"),
+            .init(key: "waMA", label: "WAN MAC Address", description: "Hardware Ethernet address of the primary WAN network interface.", section: "Base Station"),
+            .init(key: "syUT", label: "Uptime", description: "Seconds elapsed since the base station last restarted.", section: "Base Station"),
+            .init(key: "acRB", label: "Restart Command", description: "Triggers a soft restart of the base station.", section: "Base Station"),
+            .init(key: "raWB", label: "Allow Setup Over WAN", description: "Allows remote administration over the Ethernet WAN port.", section: "Base Station"),
+            .init(key: "syWA", label: "Allow Setup Over WAN", description: "Legacy flag controlling remote administration over the WAN port.", section: "Base Station"),
+            .init(key: "timz", label: "Time Zone", description: "IANA time zone identifier used for device clocks and logs.", section: "Base Station"),
+            .init(key: "syTZ", label: "Time Zone", description: "Legacy time zone identifier used for device clocks and logs.", section: "Base Station"),
+            .init(key: "ntSV", label: "NTP Time Server", description: "Network time server hostname used to keep the clock accurate.", section: "Base Station"),
+            .init(key: "syNT", label: "NTP Time Server", description: "Legacy network time server hostname.", section: "Base Station"),
+            .init(key: "syDG", label: "Diagnostics and Usage", description: "Controls whether diagnostic and usage logs are saved on the device.", section: "Base Station"),
+            .init(key: "Prof", label: "Device Profile Container", description: "Full binary CFB0 configuration profile returned by AirPort 7.x firmware.", section: "Base Station"),
+
+            // AirPlay / AirPlay 2
+            .init(key: "auRR", label: "AirPlay Enabled", description: "Enables or disables AirPlay and AirPlay 2 audio streaming on this device.", section: "AirPlay"),
+            .init(key: "auNN", label: "AirPlay Speaker Name", description: "Speaker name advertised in the AirPlay output menu on Macs, iPhones, and iPads.", section: "AirPlay"),
+            .init(key: "auNP", label: "AirPlay Speaker Password", description: "Optional password required before devices can stream audio to this speaker.", section: "AirPlay"),
+            .init(key: "aWan", label: "AirPlay Over WAN", description: "Allows AirPlay audio traffic over the WAN port when enabled.", section: "AirPlay"),
+            .init(key: "hkSt", label: "HomeKit Managed", description: "Indicates whether Apple Home manages AirPlay access restrictions for this device.", section: "AirPlay"),
+
+            // Wireless
+            .init(key: "wiMd", label: "Wireless Network Mode", description: "Operating mode for the Wi-Fi radio (Off, Create, Join, or Extend).", section: "Wireless"),
+            .init(key: "wiSS", label: "Wireless Network Name", description: "Primary Wi-Fi network name (SSID).", section: "Wireless"),
+            .init(key: "wiSc", label: "Wireless Security", description: "Encryption standard used to protect the Wi-Fi network.", section: "Wireless"),
+            .init(key: "wiPW", label: "Wireless Password", description: "Passphrase required to join the Wi-Fi network.", section: "Wireless"),
+            .init(key: "wi5N", label: "5 GHz Network Name", description: "Optional separate SSID for the 5 GHz wireless band.", section: "Wireless"),
+            .init(key: "wiGE", label: "Guest Network Enabled", description: "Enables or disables the isolated guest Wi-Fi network.", section: "Wireless"),
+            .init(key: "wiGS", label: "Guest Network Name", description: "Network name (SSID) broadcast for the guest Wi-Fi network.", section: "Wireless"),
+            .init(key: "wiCC", label: "Wireless Country Code", description: "Regulatory country code determining permitted Wi-Fi channels and power.", section: "Wireless"),
+            .init(key: "wiC2", label: "2.4 GHz Channel", description: "Fixed channel used by the 2.4 GHz radio, or automatic when unset.", section: "Wireless"),
+            .init(key: "wiC5", label: "5 GHz Channel", description: "Fixed channel used by the 5 GHz radio, or automatic when unset.", section: "Wireless"),
+            .init(key: "wiHd", label: "Hidden Network", description: "Suppresses broadcasting the Wi-Fi network name in beacon frames.", section: "Wireless"),
+
+            // Internet
+            .init(key: "inMd", label: "Internet Connection Method", description: "How the base station obtains its IP address (DHCP, Static IP, or PPPoE).", section: "Internet"),
+            .init(key: "inIP", label: "IPv4 Address", description: "Current IPv4 address assigned to the base station.", section: "Internet"),
+            .init(key: "inSM", label: "Subnet Mask", description: "IPv4 subnet mask defining the local network size.", section: "Internet"),
+            .init(key: "inGW", label: "Router Address", description: "Default gateway IPv4 address for outbound traffic.", section: "Internet"),
+            .init(key: "inDN", label: "DNS Servers", description: "Domain Name System servers used to resolve hostnames.", section: "Internet"),
+            .init(key: "inDM", label: "Domain Name", description: "Optional local DNS search domain suffix.", section: "Internet"),
+            .init(key: "inV6", label: "IPv6 Mode", description: "IPv6 configuration mode (Automatically, Manually, or Link-Local Only).", section: "Internet"),
+            .init(key: "waCV", label: "WAN Config Mode", description: "Firmware code indicating DHCP, Static IP, or PPPoE WAN configuration.", section: "Internet"),
+            .init(key: "waIP", label: "WAN IPv4 Address", description: "IPv4 address currently assigned to the WAN interface.", section: "Internet"),
+            .init(key: "waSM", label: "WAN Subnet Mask", description: "Subnet mask currently applied to the WAN interface.", section: "Internet"),
+            .init(key: "waRA", label: "WAN Router Address", description: "Gateway IPv4 address learned or configured on the WAN interface.", section: "Internet"),
+            .init(key: "waD1", label: "Primary DNS Server", description: "First DNS server IPv4 address configured on the WAN interface.", section: "Internet"),
+            .init(key: "waD2", label: "Secondary DNS Server", description: "Second DNS server IPv4 address configured on the WAN interface.", section: "Internet"),
+            .init(key: "waDN", label: "WAN Domain Name", description: "Domain name suffix learned or configured on the WAN interface.", section: "Internet"),
+            .init(key: "laIP", label: "LAN IPv4 Address", description: "Internal LAN IPv4 address used by the base station.", section: "Network"),
+
+            // Network & DHCP
+            .init(key: "ntMd", label: "Router Mode", description: "Controls routing and DHCP behavior (Off/Bridge Mode, DHCP Only, or DHCP and NAT).", section: "Network"),
+            .init(key: "bsRM", label: "Firmware Router Mode", description: "Raw firmware router mode selector.", section: "Network"),
+            .init(key: "dhSt", label: "DHCP Range Start", description: "First IPv4 address handed out by the built-in DHCP server.", section: "Network"),
+            .init(key: "dhBg", label: "DHCP Range Start", description: "Firmware starting IPv4 address for the DHCP address pool.", section: "Network"),
+            .init(key: "dhEn", label: "DHCP Range End", description: "Last IPv4 address handed out by the built-in DHCP server.", section: "Network"),
+            .init(key: "dhLs", label: "DHCP Lease Duration", description: "How long DHCP address leases remain valid (in minutes).", section: "Network"),
+            .init(key: "dhLe", label: "DHCP Lease Seconds", description: "Raw DHCP lease duration reported by firmware (in seconds).", section: "Network"),
+            .init(key: "ntNP", label: "NAT Port Mapping Protocol", description: "Allows local apps to request temporary port forwarding via NAT-PMP.", section: "Network"),
+            .init(key: "naFl", label: "NAT Flags", description: "Firmware flag controlling NAT Port Mapping Protocol (NAT-PMP).", section: "Network"),
+            .init(key: "ntIG", label: "IGMP Snooping", description: "Optimizes multicast traffic delivery across local network ports.", section: "Network"),
+
+            // Auxiliary hardware
+            .init(key: "prEn", label: "Printer Sharing", description: "Shares a USB printer connected to the AirPort Express.", section: "Hardware"),
+            .init(key: "prNm", label: "Shared Printer Name", description: "Name advertised on the network for a shared USB printer.", section: "Hardware"),
+            .init(key: "wpEn", label: "WPS Enabled", description: "Enables Wi-Fi Protected Setup push-button/PIN pairing.", section: "Hardware"),
+            .init(key: "dkEn", label: "Disk Sharing", description: "Enables network sharing for attached storage devices.", section: "Hardware"),
+
+            // Advanced options
+            .init(key: "snEn", label: "SNMP Monitoring", description: "Enables read-only SNMP telemetry queries from local network monitors.", section: "Advanced"),
+            .init(key: "snAF", label: "SNMP Access Flags", description: "Bitmask controlling SNMP availability (bit 1 disables, bit 0 blocks WAN).", section: "Advanced"),
+            .init(key: "syPR", label: "SNMP Community String", description: "Shared secret required for SNMP monitoring queries.", section: "Advanced"),
+            .init(key: "snWA", label: "SNMP Over WAN", description: "Permits SNMP queries arriving via the WAN port.", section: "Advanced"),
+            .init(key: "lgEn", label: "Remote Syslog", description: "Forwards device diagnostic logs to a remote syslog server.", section: "Advanced"),
+            .init(key: "lgSv", label: "Syslog Server", description: "Hostname or IP address receiving remote syslog messages.", section: "Advanced"),
+            .init(key: "slCl", label: "Syslog Destination IP", description: "Firmware IPv4 address for forwarding remote syslog messages.", section: "Advanced"),
+            .init(key: "slvl", label: "Syslog Level", description: "Minimum severity threshold (0 Emergency through 7 Debug) for logging.", section: "Advanced"),
+            .init(key: "lgPt", label: "Syslog Port", description: "UDP port used when sending remote syslog messages.", section: "Advanced"),
+            .init(key: "LEDc", label: "Status LED Mode", description: "Controls the front status indicator light (Off, Standard, or Flash).", section: "Advanced"),
+            .init(key: "leMd", label: "Status LED Mode", description: "Legacy front status indicator light mode.", section: "Advanced"),
+            .init(key: "txPw", label: "Transmit Power", description: "Wi-Fi radio transmit power percentage (10% to 100%).", section: "Advanced"),
+            .init(key: "mcRt", label: "Multicast Rate", description: "Minimum wireless data rate for multicast traffic (in Mbps).", section: "Advanced"),
+            .init(key: "irEn", label: "Interference Robustness", description: "Adjusts radio thresholds to reduce interference from nearby electronics.", section: "Advanced"),
+            .init(key: "etSD", label: "Ethernet Speed / Duplex", description: "Link speed and duplex negotiation mode for the Ethernet port.", section: "Advanced"),
+            .init(key: "stRt", label: "Static Routes", description: "Custom static IPv4 routing table entries.", section: "Advanced")
+        ]
+        var dict: [String: ACPPropertyMetadata] = [:]
+        for item in list {
+            dict[item.key] = item
+        }
+        return dict
+    }()
+
+    public static func metadata(for key: String) -> ACPPropertyMetadata {
+        if let found = entries[key] {
+            return found
+        }
+        let section: String
+        if key.hasPrefix("au") || key == ACPPropertyKey.airPlayOverWAN || key == ACPPropertyKey.homeKitManaged {
+            section = "AirPlay"
+        } else if key.hasPrefix("wi") {
+            section = "Wireless"
+        } else if key.hasPrefix("in") || key.hasPrefix("wa") {
+            section = "Internet"
+        } else if key.hasPrefix("nt") || key.hasPrefix("dh") || key.hasPrefix("na") || key.hasPrefix("la") {
+            section = "Network"
+        } else if key.hasPrefix("sn") || key.hasPrefix("lg") || key.hasPrefix("sl") || key == ACPPropertyKey.statusLEDMode {
+            section = "Advanced"
+        } else {
+            section = "Base Station"
+        }
+        return ACPPropertyMetadata(
+            key: key,
+            label: key,
+            description: "AirPort configuration property (\(key)).",
+            section: section
+        )
+    }
+
+    public static func label(for key: String) -> String {
+        metadata(for: key).label
+    }
+
+    public static func description(for key: String) -> String {
+        metadata(for: key).description
+    }
+
+    public static func section(for key: String) -> String {
+        metadata(for: key).section
+    }
+
+    public static func formatValue(_ value: ACPPropertyValue?, forKey key: String) -> String {
+        guard let value else { return "Not set" }
+        if ACPPropertyKey.sensitiveKeys.contains(key) {
+            return "[REDACTED]"
+        }
+        if key == ACPPropertyKey.profileBlob, case let .data(d) = value {
+            return "CFB0 Profile (\(d.count) bytes)"
+        }
+        switch (key, value) {
+        case (ACPPropertyKey.routerMode, .uint32(let u)):
+            return RouterMode(rawValue: u)?.displayName ?? String(u)
+        case (ACPPropertyKey.baseStationRouterMode, .uint32(let u)):
+            switch u {
+            case 0: return "DHCP and NAT"
+            case 1: return "DHCP Only"
+            case 3: return "Off (Bridge Mode)"
+            default: return String(u)
+            }
+        case (ACPPropertyKey.wirelessMode, .uint32(let u)):
+            return WirelessNetworkMode(rawValue: u)?.displayName ?? String(u)
+        case (ACPPropertyKey.wirelessSecurity, .string(let s)):
+            return WirelessSecurityMode(rawValue: s)?.displayName ?? (s.isEmpty ? "None" : s)
+        case (ACPPropertyKey.internetMode, .string(let s)):
+            return InternetConnectionMethod(rawValue: s)?.displayName ?? (s.isEmpty ? "None" : s)
+        case (ACPPropertyKey.wanConfigValue, .uint32(let u)):
+            switch u {
+            case 0x8300: return "DHCP (Automatic)"
+            case 0x8400: return "Static IP"
+            case 0x8900: return "PPPoE"
+            default: return String(format: "0x%04X", u)
+            }
+        case (ACPPropertyKey.ipv6Mode, .string(let s)):
+            return IPv6Mode(rawValue: s)?.displayName ?? (s.isEmpty ? "None" : s)
+        case (ACPPropertyKey.statusLEDMode, .uint32(let u)),
+             (ACPPropertyKey.legacyStatusLEDMode, .uint32(let u)):
+            return StatusLEDMode(rawValue: u)?.displayName ?? String(u)
+        case (ACPPropertyKey.dhcpLeaseMinutes, .uint32(let u)):
+            return "\(u) minutes"
+        case (ACPPropertyKey.dhcpLeaseSeconds, .uint32(let u)):
+            return "\(u) seconds"
+        case (ACPPropertyKey.transmitPower, .uint32(let u)):
+            return "\(u)%"
+        case (ACPPropertyKey.multicastRate, .uint32(let u)):
+            return "\(u) Mbps"
+        case (_, .string(let s)) where s.isEmpty:
+            return "None"
+        default:
+            return value.displayString
+        }
+    }
+}

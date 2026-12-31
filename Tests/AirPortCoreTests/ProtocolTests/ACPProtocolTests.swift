@@ -207,4 +207,64 @@ struct ACPProtocolTests {
         #expect(store.isRemembered(deviceID: "00:11:22:33:44:55") == false)
         #expect(store.host(forDeviceID: "00:11:22:33:44:55") == nil)
     }
+
+    @Test("Prof raNA/raDS determines Bridge Mode even when raTr is 0, and extracts timz.zoneName")
+    func bridgeModeAndTimeZoneFromProf() throws {
+        func buildProf(raNA: Bool, raDS: Bool, zoneName: String) -> Data {
+            var cfb = Data("CFB0".utf8)
+            func appendString(_ s: String) {
+                cfb.append(0x70)
+                cfb.append(Data(s.utf8))
+                cfb.append(0x00)
+            }
+            cfb.append(0xD0)
+            appendString("restoreProfile")
+            cfb.append(0xD0)
+            appendString("raTr"); cfb.append(contentsOf: [0x10, 0x00])
+            appendString("raNA"); cfb.append(raNA ? 0x09 : 0x08)
+            appendString("raDS"); cfb.append(raDS ? 0x09 : 0x08)
+            appendString("timz")
+            cfb.append(0xD0)
+            appendString("zoneName"); appendString(zoneName)
+            cfb.append(0x00)
+            cfb.append(0x00)
+            cfb.append(0x00)
+            cfb.append(Data("END!".utf8))
+            return cfb
+        }
+
+        let bridgeNorm = TCPACPClient.normalize7xProperties([
+            ACPPropertyKey.profileBlob: .data(buildProf(raNA: false, raDS: false, zoneName: "UTC"))
+        ])
+        let bridgeCore = DefaultConfigurationService.decodeCoreConfig(from: bridgeNorm)
+        #expect(bridgeCore.network.routerMode == .bridgeMode)
+        #expect(bridgeCore.baseStation.timeZoneIdentifier == "UTC")
+
+        let dhcpOnlyNorm = TCPACPClient.normalize7xProperties([
+            ACPPropertyKey.profileBlob: .data(buildProf(raNA: false, raDS: true, zoneName: "America/New_York"))
+        ])
+        let dhcpOnlyCore = DefaultConfigurationService.decodeCoreConfig(from: dhcpOnlyNorm)
+        #expect(dhcpOnlyCore.network.routerMode == .dhcpOnly)
+        #expect(dhcpOnlyCore.baseStation.timeZoneIdentifier == "America/New_York")
+
+        let natNorm = TCPACPClient.normalize7xProperties([
+            ACPPropertyKey.profileBlob: .data(buildProf(raNA: true, raDS: true, zoneName: "Europe/London"))
+        ])
+        #expect(DefaultConfigurationService.decodeCoreConfig(from: natNorm).network.routerMode == .dhcpAndNAT)
+    }
+
+    @Test("ACPPropertyCatalog provides plain-English labels, descriptions, and formatted values")
+    func propertyCatalogFormatting() {
+        for key in ["auRR", "ntMd", "inV6", "inDM", "LEDc", "Prof", "dhLe", "dhLs"] {
+            let meta = ACPPropertyCatalog.metadata(for: key)
+            #expect(!meta.label.isEmpty)
+            #expect(!meta.description.isEmpty)
+            #expect(meta.label != key)
+        }
+        #expect(ACPPropertyCatalog.formatValue(.uint32(0), forKey: ACPPropertyKey.routerMode) == "Off (Bridge Mode)")
+        #expect(ACPPropertyCatalog.formatValue(.uint32(2), forKey: ACPPropertyKey.routerMode) == "DHCP and NAT")
+        #expect(ACPPropertyCatalog.formatValue(.uint32(1440), forKey: ACPPropertyKey.dhcpLeaseMinutes) == "1440 minutes")
+        #expect(ACPPropertyCatalog.formatValue(.string("example"), forKey: ACPPropertyKey.airPlayPassword) == "[REDACTED]")
+        #expect(ACPPropertyCatalog.formatValue(.string(""), forKey: ACPPropertyKey.domainName) == "None")
+    }
 }
