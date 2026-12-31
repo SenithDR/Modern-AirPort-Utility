@@ -111,14 +111,14 @@ description: "Task list for AirPort Express & AirPort Utility Replacement"
 
 ### Implementation for User Story 3
 
-- [ ] T029 [P] [US3] Create `BaseStationConfiguration`, `InternetConfiguration`, `WirelessConfiguration` (`networkMode`: create, extend, joinClient, off; WPA2 passphrase 8-63 chars), and `NetworkConfiguration` (`routerMode`: dhcpAndNAT, dhcpOnly, bridgeMode) models in `Sources/AirPortCore/Models/ConfigurationModels.swift`
-- [ ] T030 [US3] Implement `ConfigurationService` for reading, validating, staging, self-lockout checking, and applying Base Station/Internet/Wireless/Network changes in `Sources/AirPortCore/Services/ConfigurationService.swift`
-- [ ] T031 [P] [US3] Write unit tests for IPv4/IPv6/WPA2 validation and Wi-Fi Off + Bridge Mode self-lockout detection in `Tests/AirPortCoreTests/SafetyTests/ConfigurationValidationTests.swift`
-- [ ] T032 [P] [US3] Build Base Station settings view (name, password, setup over WAN, time/NTP, diagnostics, opt-in Keychain toggle) in `Sources/AirPortExpressApp/Views/Configuration/BaseStationSettingsView.swift`
-- [ ] T033 [P] [US3] Build Internet settings view (DHCP/Static/PPPoE, IPv4, DNS, IPv6) with plain-language inline guidance in `Sources/AirPortExpressApp/Views/Configuration/InternetSettingsView.swift`
-- [ ] T034 [P] [US3] Build Wireless settings view (Join/Off/Create/Extend modes, SSID, security, guest network, channels/5 GHz options) in `Sources/AirPortExpressApp/Views/Configuration/WirelessSettingsView.swift`
-- [ ] T035 [P] [US3] Build Network settings view (Bridge Mode, DHCP Only, DHCP and NAT, DHCP range, reservations, port mappings, access control) in `Sources/AirPortExpressApp/Views/Configuration/NetworkSettingsView.swift`
-- [ ] T036 [US3] Integrate all four core configuration tabs into the macOS detail workspace with shared diff/confirmation flow in `Sources/AirPortExpressApp/Views/Topology/DeviceDetailContainerView.swift`
+- [X] T029 [P] [US3] Create `BaseStationConfiguration`, `InternetConfiguration`, `WirelessConfiguration` (`networkMode`: create, extend, joinClient, off; WPA2 passphrase 8-63 chars), and `NetworkConfiguration` (`routerMode`: dhcpAndNAT, dhcpOnly, bridgeMode) models in `Sources/AirPortCore/Models/ConfigurationModels.swift`
+- [X] T030 [US3] Implement `ConfigurationService` for reading, validating, staging, self-lockout checking, and applying Base Station/Internet/Wireless/Network changes in `Sources/AirPortCore/Services/ConfigurationService.swift`
+- [X] T031 [P] [US3] Write unit tests for IPv4/IPv6/WPA2 validation and Wi-Fi Off + Bridge Mode self-lockout detection in `Tests/AirPortCoreTests/SafetyTests/ConfigurationValidationTests.swift`
+- [X] T032 [P] [US3] Build Base Station settings view (name, password, setup over WAN, time/NTP, diagnostics, opt-in Keychain toggle) in `Sources/AirPortExpressApp/Views/Configuration/BaseStationSettingsView.swift`
+- [X] T033 [P] [US3] Build Internet settings view (DHCP/Static/PPPoE, IPv4, DNS, IPv6) with plain-language inline guidance in `Sources/AirPortExpressApp/Views/Configuration/InternetSettingsView.swift`
+- [X] T034 [P] [US3] Build Wireless settings view (Join/Off/Create/Extend modes, SSID, security, guest network, channels/5 GHz options) in `Sources/AirPortExpressApp/Views/Configuration/WirelessSettingsView.swift`
+- [X] T035 [P] [US3] Build Network settings view (Bridge Mode, DHCP Only, DHCP and NAT, DHCP range, reservations, port mappings, access control) in `Sources/AirPortExpressApp/Views/Configuration/NetworkSettingsView.swift`
+- [X] T036 [US3] Integrate all four core configuration tabs into the macOS detail workspace with shared diff/confirmation flow in `Sources/AirPortExpressApp/Views/Topology/DeviceDetailContainerView.swift`
 
 **Checkpoint**: Full core AirPort Express configuration is complete in the native macOS app
 
@@ -132,14 +132,14 @@ description: "Task list for AirPort Express & AirPort Utility Replacement"
 
 ### Implementation for User Story 5
 
-- [ ] T037 [P] [US5] Create `AuxiliaryHardwareConfiguration`, `ConfigurationBackup` (`.baseconfig` and `.apxconfig`), and `FirmwarePackage` / `FirmwareVerificationResult` models in `Sources/AirPortCore/Models/MaintenanceModels.swift`
-- [ ] T038 [US5] Implement `BackupService` supporting bidirectional `.baseconfig` (Apple plist) and native full-fidelity `.apxconfig` (JSON preserving Advanced Options) with full and selective import in `Sources/AirPortCore/Services/BackupService.swift`
-- [ ] T039 [P] [US5] Write round-trip and selective-import tests for `.baseconfig` and `.apxconfig` in `Tests/AirPortCoreTests/BackupTests/BackupServiceTests.swift`
-- [ ] T040 [US5] Implement `FirmwareService` supporting local `.basebinary` files, optional Apple catalog lookup, hardware model ID match, SHA-256 integrity verification, and confirmation-gated flashing in `Sources/AirPortCore/Services/FirmwareService.swift`
-- [ ] T041 [P] [US5] Build isolated `FirmwareMaintenanceView` (visually separated area, prominent bricking/power-loss warnings, backup reminder, verification summary, explicit acknowledgement) in `Sources/AirPortExpressApp/Views/Firmware/FirmwareMaintenanceView.swift`
-- [ ] T042 [P] [US5] Build model-gated Auxiliary Hardware view (USB Printer/WPS on Express; Disks/File Sharing on Extreme/Time Capsule) in `Sources/AirPortExpressApp/Views/Configuration/AuxiliaryHardwareView.swift`
-- [ ] T043 [US5] Wire Export/Import Backup sheets, authenticated Show Password / Equivalent Network Password, Restart, and Factory Restore confirmation flows in `Sources/AirPortExpressApp/Views/Components/MaintenanceActionsView.swift`
-- [ ] T044 [US5] Implement optional background problem monitor (amber status / offline alerts with user preferences) in `Sources/AirPortExpressApp/App/BackgroundMonitor.swift`
+- [X] T037 [P] [US5] Create `AuxiliaryHardwareConfiguration`, `ConfigurationBackup` (`.baseconfig` and `.apxconfig`), and `FirmwarePackage` / `FirmwareVerificationResult` models in `Sources/AirPortCore/Models/MaintenanceModels.swift`
+- [X] T038 [US5] Implement `BackupService` supporting bidirectional `.baseconfig` (Apple plist) and native full-fidelity `.apxconfig` (JSON preserving Advanced Options) with full and selective import in `Sources/AirPortCore/Services/BackupService.swift`
+- [X] T039 [P] [US5] Write round-trip and selective-import tests for `.baseconfig` and `.apxconfig` in `Tests/AirPortCoreTests/BackupTests/BackupServiceTests.swift`
+- [X] T040 [US5] Implement `FirmwareService` supporting local `.basebinary` files, optional Apple catalog lookup, hardware model ID match, SHA-256 integrity verification, and confirmation-gated flashing in `Sources/AirPortCore/Services/FirmwareService.swift`
+- [X] T041 [P] [US5] Build isolated `FirmwareMaintenanceView` (visually separated area, prominent bricking/power-loss warnings, backup reminder, verification summary, explicit acknowledgement) in `Sources/AirPortExpressApp/Views/Firmware/FirmwareMaintenanceView.swift`
+- [X] T042 [P] [US5] Build model-gated Auxiliary Hardware view (USB Printer/WPS on Express; Disks/File Sharing on Extreme/Time Capsule) in `Sources/AirPortExpressApp/Views/Configuration/AuxiliaryHardwareView.swift`
+- [X] T043 [US5] Wire Export/Import Backup sheets, authenticated Show Password / Equivalent Network Password, Restart, and Factory Restore confirmation flows in `Sources/AirPortExpressApp/Views/Components/MaintenanceActionsView.swift`
+- [X] T044 [US5] Implement optional background problem monitor (amber status / offline alerts with user preferences) in `Sources/AirPortExpressApp/App/BackgroundMonitor.swift`
 
 **Checkpoint**: Full 1:1 AirPort Utility parity and isolated Firmware Maintenance are complete
 
@@ -153,9 +153,9 @@ description: "Task list for AirPort Express & AirPort Utility Replacement"
 
 ### Implementation for User Story 6
 
-- [ ] T045 [P] [US6] Build reusable plain-language, emoji-free `ErrorBannerView` displaying `userTitle`, `userMessage`, and `nextStep` (zero raw codes or stack traces) in `Sources/AirPortExpressApp/Views/Components/ErrorBannerView.swift`
-- [ ] T046 [US6] Wire startup + periodic background log cleanup timer (`ErrorLogStore.pruneIfNeeded()`) and error-only recording hooks across `AirPortExpressApp` and `AirPortWebServer` in `Sources/AirPortCore/Logging/LogCleanupScheduler.swift`
-- [ ] T047 [P] [US6] Add end-to-end error handling tests verifying zero routine info logs, zero plaintext secrets on wrong-password/timeout failures, and bounded disk usage in `Tests/AirPortCoreTests/LoggingTests/ErrorHandlingIntegrationTests.swift`
+- [X] T045 [P] [US6] Build reusable plain-language, emoji-free `ErrorBannerView` displaying `userTitle`, `userMessage`, and `nextStep` (zero raw codes or stack traces) in `Sources/AirPortExpressApp/Views/Components/ErrorBannerView.swift`
+- [X] T046 [US6] Wire startup + periodic background log cleanup timer (`ErrorLogStore.pruneIfNeeded()`) and error-only recording hooks across `AirPortExpressApp` and `AirPortWebServer` in `Sources/AirPortCore/Logging/LogCleanupScheduler.swift`
+- [X] T047 [P] [US6] Add end-to-end error handling tests verifying zero routine info logs, zero plaintext secrets on wrong-password/timeout failures, and bounded disk usage in `Tests/AirPortCoreTests/LoggingTests/ErrorHandlingIntegrationTests.swift`
 
 **Checkpoint**: End-to-end error UX and bounded, redacted error-only logging are verified
 
@@ -169,10 +169,10 @@ description: "Task list for AirPort Express & AirPort Utility Replacement"
 
 ### Implementation for User Story 7
 
-- [ ] T048 [P] [US7] Create `AdvancedConfiguration` models (SNMP, remote syslog, status LED mode, wireless radio tuning [transmit power 10-100%], Ethernet speed/duplex, static routes, `RawPropertyEntry`) in `Sources/AirPortCore/Models/AdvancedModels.swift`
-- [ ] T049 [US7] Implement `AdvancedConfigurationService` (SNMP `syPR`, remote syslog, device log viewer, LED/radio/Ethernet/static-route codecs, and guarded raw property read/write) in `Sources/AirPortCore/Services/AdvancedConfigurationService.swift`
-- [ ] T050 [US7] Build isolated `AdvancedOptionsView` (hidden behind dedicated Advanced navigation entry, plain-language impact notes, confirmation + backup reminder before raw edits) in `Sources/AirPortExpressApp/Views/Advanced/AdvancedOptionsView.swift`
-- [ ] T051 [P] [US7] Build read-only `AirPlayDiagnosticsView` showing live `_airplay._tcp` / `_raop._tcp` speaker name, reachability, protocol/firmware info, and access state in `Sources/AirPortExpressApp/Views/Advanced/AirPlayDiagnosticsView.swift`
+- [X] T048 [P] [US7] Create `AdvancedConfiguration` models (SNMP, remote syslog, status LED mode, wireless radio tuning [transmit power 10-100%], Ethernet speed/duplex, static routes, `RawPropertyEntry`) in `Sources/AirPortCore/Models/AdvancedModels.swift`
+- [X] T049 [US7] Implement `AdvancedConfigurationService` (SNMP `syPR`, remote syslog, device log viewer, LED/radio/Ethernet/static-route codecs, and guarded raw property read/write) in `Sources/AirPortCore/Services/AdvancedConfigurationService.swift`
+- [X] T050 [US7] Build isolated `AdvancedOptionsView` (hidden behind dedicated Advanced navigation entry, plain-language impact notes, confirmation + backup reminder before raw edits) in `Sources/AirPortExpressApp/Views/Advanced/AdvancedOptionsView.swift`
+- [X] T051 [P] [US7] Build read-only `AirPlayDiagnosticsView` showing live `_airplay._tcp` / `_raop._tcp` speaker name, reachability, protocol/firmware info, and access state in `Sources/AirPortExpressApp/Views/Advanced/AirPlayDiagnosticsView.swift`
 
 **Checkpoint**: All Phase 1 macOS services and views (including Advanced Options and AirPlay 2 diagnostics) are complete
 

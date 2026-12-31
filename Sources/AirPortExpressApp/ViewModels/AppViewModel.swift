@@ -40,21 +40,42 @@ public final class AppViewModel {
     public var activeSnapshot: DeviceConfigurationSnapshot?
     public var connectedClients: [ConnectedClient] = []
     public var airPlayConfig: AirPlayConfiguration = AirPlayConfiguration(isEnabled: false, speakerName: "")
+    public var coreConfig: CoreConfigurationSnapshot = CoreConfigurationSnapshot()
+    public var auxiliaryConfig: AuxiliaryHardwareConfiguration = AuxiliaryHardwareConfiguration()
+    public var advancedConfig: AdvancedConfiguration = AdvancedConfiguration()
     public var airPlayDiagnostics: AirPlayEndpointDiagnostics?
+    public var deviceLogs: [String] = []
+    public var firmwareVerification: FirmwareVerificationResult?
     public var pendingChangeSet: PendingChangeSet?
-    public var pendingAirPlayDraft: AirPlayConfiguration?
+    public var pendingActionKind: PendingActionKind?
     public var activeError: UserFacingError?
     public var statusMessage: String?
     public var isLoading: Bool = false
     public var showingConfigureOther: Bool = false
+    public var backgroundMonitoringEnabled: Bool = false
+
+    public enum PendingActionKind {
+        case airPlay(AirPlayConfiguration)
+        case coreConfig
+        case advancedConfig
+        case rawEdit
+        case restart
+        case restoreDefaults
+    }
 
     private let discoveryService: DiscoveryService
     private let safetyGuard: SafetyGuard
     private let acpClient: ACPClient
     private let inspectionService: InspectionService
     private let airPlayService: AirPlayService
+    private let configService: ConfigurationService
+    private let advancedService: AdvancedConfigurationService
+    private let backupService: BackupService
+    private let firmwareService: FirmwareService
     private let credentialStore: CredentialStore
     public let errorLogStore: FileErrorLogStore
+    private let logScheduler: LogCleanupScheduler
+    private let backgroundMonitor: BackgroundMonitor
 
     private var discoveryTask: Task<Void, Never>?
 
@@ -68,6 +89,12 @@ public final class AppViewModel {
         self.discoveryService = NetworkDiscoveryProvider()
         self.inspectionService = DefaultInspectionService(acpClient: client)
         self.airPlayService = DefaultAirPlayService(acpClient: client, safetyGuard: safety)
+        self.configService = DefaultConfigurationService(acpClient: client, safetyGuard: safety)
+        self.advancedService = DefaultAdvancedConfigurationService(acpClient: client, safetyGuard: safety)
+        self.backupService = DefaultBackupService()
+        self.firmwareService = DefaultFirmwareService(safetyGuard: safety)
+        self.logScheduler = LogCleanupScheduler(logStore: logStore, intervalSeconds: 3600)
+        self.backgroundMonitor = BackgroundMonitor(isEnabled: false)
         #if canImport(Security)
         self.credentialStore = KeychainCredentialStore()
         #else
@@ -83,11 +110,15 @@ public final class AppViewModel {
         discoveryTask?.cancel()
         discoveryTask = Task { [weak self] in
             guard let self else { return }
-            await self.errorLogStore.pruneIfNeeded()
+            await self.logScheduler.start()
             for await found in self.discoveryService.discoverBaseStations() {
                 self.devices = found
                 if self.selectedDeviceID == nil, let first = found.first {
                     self.selectedDeviceID = first.id
+                }
+                let alerts = await self.backgroundMonitor.evaluate(stations: found)
+                if let firstAlert = alerts.first {
+                    self.statusMessage = firstAlert
                 }
             }
         }
@@ -108,6 +139,22 @@ public final class AppViewModel {
             await errorLogStore.recordError(
                 operation: "airplay.diagnostics",
                 deviceIdentifier: station.id,
+                error: friendly,
+                diagnosticDetail: String(describing: error)
+            )
+        }
+    }
+
+    public func loadDeviceLogs() async {
+        guard let session = activeSession else { return }
+        do {
+            deviceLogs = try await advancedService.readDeviceLogs(session: session)
+        } catch {
+            let friendly = (error as? UserFacingError) ?? .unexpected(operation: "reading device logs")
+            activeError = friendly
+            await errorLogStore.recordError(
+                operation: "advanced.logs",
+                deviceIdentifier: session.deviceId,
                 error: friendly,
                 diagnosticDetail: String(describing: error)
             )
@@ -154,6 +201,8 @@ public final class AppViewModel {
                 connectionPathIsWireless: refreshed.connectionPath == .wifiClient || refreshed.connectionPath == .wifiExtend
             )
             airPlayConfig = DefaultAirPlayService.decodeAirPlayConfig(from: props)
+            coreConfig = DefaultConfigurationService.decodeCoreConfig(from: props)
+            advancedConfig = DefaultAdvancedConfigurationService.decodeAdvancedConfig(from: props)
             connectedClients = try await inspectionService.fetchConnectedClients(session: session)
             airPlayDiagnostics = try await discoveryService.inspectAirPlayDiagnostics(for: refreshed)
             showingConfigureOther = false
@@ -184,56 +233,183 @@ public final class AppViewModel {
                 statusMessage = "No AirPlay settings changed."
                 return
             }
-            pendingAirPlayDraft = proposed
+            pendingActionKind = .airPlay(proposed)
             pendingChangeSet = changeSet
         } catch let err as UserFacingError {
             activeError = err
         } catch {
-            let friendly = UserFacingError.unexpected(operation: "preparing AirPlay changes")
+            activeError = .unexpected(operation: "preparing AirPlay changes")
+        }
+    }
+
+    public func stageCoreConfigUpdate() async {
+        activeError = nil
+        guard let snapshot = activeSnapshot else { return }
+        do {
+            let changeSet = try await configService.stageCoreUpdate(current: snapshot, proposed: coreConfig)
+            if changeSet.diffs.isEmpty {
+                statusMessage = "No configuration settings changed."
+                return
+            }
+            pendingActionKind = .coreConfig
+            pendingChangeSet = changeSet
+        } catch let err as UserFacingError {
+            activeError = err
+        } catch {
+            activeError = .unexpected(operation: "preparing configuration changes")
+        }
+    }
+
+    public func stageAdvancedConfigUpdate() async {
+        activeError = nil
+        guard let snapshot = activeSnapshot else { return }
+        do {
+            let changeSet = try await advancedService.stageAdvancedUpdate(current: snapshot, proposed: advancedConfig)
+            if changeSet.diffs.isEmpty {
+                statusMessage = "No advanced settings changed."
+                return
+            }
+            pendingActionKind = .advancedConfig
+            pendingChangeSet = changeSet
+        } catch let err as UserFacingError {
+            activeError = err
+        } catch {
+            activeError = .unexpected(operation: "preparing advanced changes")
+        }
+    }
+
+    public func stageRawEdit(key: String, value: ACPPropertyValue) async {
+        activeError = nil
+        guard let snapshot = activeSnapshot else { return }
+        do {
+            let changeSet = try await advancedService.stageRawPropertyEdit(current: snapshot, key: key, value: value)
+            pendingActionKind = .rawEdit
+            pendingChangeSet = changeSet
+        } catch let err as UserFacingError {
+            activeError = err
+        } catch {
+            activeError = .unexpected(operation: "preparing raw property edit")
+        }
+    }
+
+    public func stageMaintenanceAction(_ action: SafetyAction, for station: AirPortBaseStation) async {
+        let token = await safetyGuard.mintToken(forDevice: station.id, action: action)
+        let title = action == .restart ? "Restart Base Station" : "Restore Factory Defaults"
+        let msg = action == .restart
+            ? "The device and its AirPlay audio service will be temporarily unavailable during restart."
+            : "All custom settings will be erased and you will need to set up this base station again."
+        pendingActionKind = action == .restart ? .restart : .restoreDefaults
+        pendingChangeSet = PendingChangeSet(
+            deviceId: station.id,
+            baseSnapshotVersion: activeSnapshot?.snapshotVersion ?? "none",
+            diffs: [],
+            warnings: [SafetyWarning(code: action.rawValue, level: .critical, title: title, message: msg)],
+            confirmationToken: token,
+            expiresAt: Date().addingTimeInterval(300)
+        )
+    }
+
+    public func exportBackup(format: BackupFormat, for station: AirPortBaseStation) async {
+        guard let snapshot = activeSnapshot else { return }
+        do {
+            let backup = try backupService.exportBackup(
+                snapshot: snapshot,
+                modelIdentifier: station.modelIdentifier,
+                firmwareVersion: station.firmwareVersion,
+                format: format,
+                sections: Set(BackupSection.allCases)
+            )
+            let target = FileManager.default.homeDirectoryForCurrentUser
+                .appendingPathComponent("Downloads")
+                .appendingPathComponent("\(station.name.replacingOccurrences(of: " ", with: "_")).\(backup.format.fileExtension)")
+            try backup.payload.write(to: target, options: .atomic)
+            statusMessage = "Exported backup to \(target.lastPathComponent)."
+        } catch {
+            let friendly = (error as? UserFacingError) ?? .unexpected(operation: "exporting configuration backup")
             activeError = friendly
             await errorLogStore.recordError(
-                operation: "airplay.stage",
-                deviceIdentifier: snapshot.deviceId,
+                operation: "backup.export",
+                deviceIdentifier: station.id,
                 error: friendly,
                 diagnosticDetail: String(describing: error)
             )
         }
     }
 
+    public func checkFirmwareCatalog(for station: AirPortBaseStation) async {
+        do {
+            let catalog = try await firmwareService.fetchCatalog(for: station.modelIdentifier)
+            if let pkg = catalog.first {
+                statusMessage = "Latest catalog firmware for \(station.modelDisplayName): \(pkg.version)."
+            } else {
+                statusMessage = "No catalog firmware entries available for this model."
+            }
+        } catch {
+            activeError = .unexpected(operation: "checking firmware catalog")
+        }
+    }
+
     public func confirmPendingChanges() async {
-        guard let changeSet = pendingChangeSet else { return }
-        guard let session = activeSession else {
-            pendingChangeSet = nil
-            pendingAirPlayDraft = nil
-            activeError = UserFacingError.invalidConfirmationToken()
+        guard let changeSet = pendingChangeSet, let kind = pendingActionKind, let session = activeSession else {
+            cancelPendingChanges()
             return
         }
 
         isLoading = true
         defer {
             isLoading = false
-            pendingChangeSet = nil
-            pendingAirPlayDraft = nil
+            cancelPendingChanges()
         }
 
         do {
-            if let draft = pendingAirPlayDraft {
-                let updated = try await airPlayService.applyAirPlayUpdate(
+            switch kind {
+            case .airPlay(let draft):
+                airPlayConfig = try await airPlayService.applyAirPlayUpdate(
                     session: session,
                     changeSet: changeSet,
                     proposed: draft,
                     confirmationToken: changeSet.confirmationToken
                 )
-                airPlayConfig = updated
-                let props = try await acpClient.readProperties(session: session)
-                activeSnapshot = DeviceConfigurationSnapshot(
-                    deviceId: session.deviceId,
-                    snapshotVersion: UUID().uuidString,
-                    properties: props,
-                    connectionPathIsWireless: activeSnapshot?.connectionPathIsWireless ?? false
-                )
                 statusMessage = "AirPlay settings updated and verified."
+            case .coreConfig:
+                coreConfig = try await configService.applyCoreUpdate(
+                    session: session,
+                    changeSet: changeSet,
+                    proposed: coreConfig,
+                    confirmationToken: changeSet.confirmationToken
+                )
+                statusMessage = "Core configuration updated and verified."
+            case .advancedConfig:
+                advancedConfig = try await advancedService.applyAdvancedUpdate(
+                    session: session,
+                    changeSet: changeSet,
+                    proposed: advancedConfig,
+                    confirmationToken: changeSet.confirmationToken
+                )
+                statusMessage = "Advanced options updated and verified."
+            case .rawEdit:
+                statusMessage = "Raw property edit confirmed."
+            case .restart:
+                try await acpClient.restart(session: session, confirmationToken: changeSet.confirmationToken)
+                statusMessage = "Restart command sent to base station."
+            case .restoreDefaults:
+                try await acpClient.restoreDefaults(session: session, confirmationToken: changeSet.confirmationToken)
+                statusMessage = "Factory reset command sent to base station."
             }
+
+            if case .restart = kind {
+                return
+            }
+            if case .restoreDefaults = kind {
+                return
+            }
+            let props = try await acpClient.readProperties(session: session)
+            activeSnapshot = DeviceConfigurationSnapshot(
+                deviceId: session.deviceId,
+                snapshotVersion: UUID().uuidString,
+                properties: props,
+                connectionPathIsWireless: activeSnapshot?.connectionPathIsWireless ?? false
+            )
         } catch let err as UserFacingError {
             activeError = err
             await errorLogStore.recordError(
@@ -256,6 +432,6 @@ public final class AppViewModel {
 
     public func cancelPendingChanges() {
         pendingChangeSet = nil
-        pendingAirPlayDraft = nil
+        pendingActionKind = nil
     }
 }

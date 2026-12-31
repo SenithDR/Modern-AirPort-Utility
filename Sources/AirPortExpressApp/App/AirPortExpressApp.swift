@@ -107,30 +107,7 @@ struct MainContentView: View {
 
     @ViewBuilder
     private func detailWorkspace(for station: AirPortBaseStation) -> some View {
-        switch viewModel.selectedTab {
-        case .summary:
-            DeviceSummaryView(
-                station: station,
-                isAuthenticated: viewModel.activeSession?.deviceId == station.id,
-                clients: viewModel.connectedClients,
-                onConnectTapped: { viewModel.showingConfigureOther = true }
-            )
-        case .airPlay:
-            AirPlaySettingsView(
-                currentConfig: viewModel.airPlayConfig,
-                isAuthenticated: viewModel.activeSession?.deviceId == station.id,
-                onReviewChanges: { draft in
-                    Task { await viewModel.stageAirPlayUpdate(draft) }
-                },
-                onAuthenticateTapped: { viewModel.showingConfigureOther = true }
-            )
-        default:
-            ContentUnavailableView(
-                viewModel.selectedTab.rawValue,
-                systemImage: viewModel.selectedTab.systemImage,
-                description: Text("This section is scheduled for the next implementation phase.")
-            )
-        }
+        DeviceDetailContainerView(viewModel: viewModel, station: station)
     }
 
     private func visibleTabs(for station: AirPortBaseStation?) -> [DetailTab] {
