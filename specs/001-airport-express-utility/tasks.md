@@ -11,7 +11,7 @@ description: "Task list for AirPort Express & AirPort Utility Replacement"
 
 **Tests**: Deterministic unit, safety, backup, logging, and security tests are included because the project constitution requires verified protocol/serialization logic and explicit safety guards.
 
-**Organization**: Tasks are grouped by user story in priority order to enable independent implementation and testing.
+**Organization**: Tasks are grouped by user story in delivery order so Phase 1 (`AirPortCore` + native macOS Liquid Glass app) completes all shared services before Phase 2 (`AirPortWebServer` cross-platform HTTPS Web UI) wires them into REST routes.
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -56,8 +56,8 @@ description: "Task list for AirPort Express & AirPort Utility Replacement"
 - [ ] T010 Implement clean-room ACP binary packet framing (`acpp` header, version, command IDs, lengths) in `Sources/AirPortCore/Protocol/ACP/ACPPacket.swift`
 - [ ] T011 Implement clean-room ACP session authentication and key-derived payload crypto in `Sources/AirPortCore/Protocol/ACP/ACPCrypto.swift`
 - [ ] T012 Implement ACP 4-character typed property dictionary encoder/decoder and TCP port 5009 `ACPClient` in `Sources/AirPortCore/Protocol/ACP/ACPPropertyCodec.swift` and `Sources/AirPortCore/Protocol/ACP/ACPClient.swift`
-- [ ] T013 [P] Write deterministic ACP framing, crypto, and property codec tests against sanitized fixtures in `Tests/AirPortCoreTests/ProtocolTests/ACPProtocolTests.swift`
-- [ ] T014 Implement `SafetyGuard` (field-level diff preview, self-lockout detection, single-use short-lived confirmation tokens, snapshot version conflict check) in `Sources/AirPortCore/Safety/SafetyGuard.swift` and unit tests in `Tests/AirPortCoreTests/SafetyTests/SafetyGuardTests.swift`
+- [ ] T013 [P] Write deterministic ACP framing, crypto, property codec, and unsupported legacy pre-7.x 802.11g model detection tests against sanitized fixtures in `Tests/AirPortCoreTests/ProtocolTests/ACPProtocolTests.swift`
+- [ ] T014 Implement `SafetyGuard` (field-level diff preview, self-lockout detection, single-use short-lived confirmation tokens, snapshot version conflict check) in `Sources/AirPortCore/Safety/SafetyGuard.swift` and unit tests (including concurrent-edit snapshot version conflict rejection) in `Tests/AirPortCoreTests/SafetyTests/SafetyGuardTests.swift`
 
 **Checkpoint**: Shared core foundation ready; user story implementation can begin
 
@@ -124,29 +124,7 @@ description: "Task list for AirPort Express & AirPort Utility Replacement"
 
 ---
 
-## Phase 6: User Story 4 - Cross-Platform and Network Access via Password-Protected HTTPS Web UI (Priority: P2 - Phase 2 Delivery)
-
-**Goal**: Deliver cross-platform LAN management on macOS, Linux, and Windows through an optional password-protected HTTPS Web UI sharing `AirPortCore`
-
-**Independent Test**: Start `AirPortWebServer`, confirm unauthenticated requests return `401 Unauthorized`, verify HTTPS default and `429` rate limiting on repeated failed sign-ins, then sign in from a browser and inspect/configure an AirPort Express
-
-### Implementation for User Story 4
-
-- [ ] T037 [P] [US4] Implement cross-platform mDNS discovery adapter for Linux and Windows in `Sources/AirPortCore/Discovery/CrossPlatformDiscoveryProvider.swift`
-- [ ] T038 [P] [US4] Implement Linux Secret Service and Windows Credential Manager adapters for `CredentialStore` in `Sources/AirPortCore/Storage/CrossPlatformCredentialStore.swift`
-- [ ] T039 [P] [US4] Implement Web UI password hashing, `WebSession` cookie manager (`HttpOnly; SameSite=Strict; Secure`), idle expiration, and per-IP sliding-window `RateLimiter` (`429`) in `Sources/AirPortWebServer/Auth/WebAuthManager.swift`
-- [ ] T040 [P] [US4] Implement local HTTPS default with auto-generated self-signed or user-supplied TLS certificate loader and explicit `--allow-http` override in `Sources/AirPortWebServer/TLS/TLSConfigurationProvider.swift`
-- [ ] T041 [US4] Implement HTTP/TLS server and REST route handlers matching `contracts/web-ui-api.md` (including `confirmationToken` enforcement and standard plain-language error envelope) in `Sources/AirPortWebServer/Server/AirPortWebServer.swift` and `Sources/AirPortWebServer/Routes/DeviceRoutes.swift`
-- [ ] T042 [US4] Build clean, uncluttered, professional, zero-emoji browser frontend (sign-in, topology, AirPlay 2, core config, Advanced, isolated Firmware) in `Sources/AirPortWebServer/StaticWebUI/`
-- [ ] T043 [P] [US4] Write integration tests verifying `401` unauthenticated rejection, HTTPS default, session expiry, and `429` brute-force rate limiting in `Tests/AirPortWebServerTests/WebServerSecurityTests.swift`
-- [ ] T044 [P] [US4] Implement optional headless CLI launcher (`AirPortCLI`) supporting discovery, read-only status, and starting `AirPortWebServer` in `Sources/AirPortCLI/main.swift`
-- [ ] T045 [US4] Add optional Web UI server toggle and password setup controls inside macOS app Preferences in `Sources/AirPortExpressApp/Views/Configuration/AppPreferencesView.swift`
-
-**Checkpoint**: Cross-platform password-protected HTTPS Web UI is independently runnable and verified
-
----
-
-## Phase 7: User Story 5 - Maintenance, Dual-Format Backups, Isolated Firmware, and Full Parity (Priority: P3)
+## Phase 6: User Story 5 - Maintenance, Dual-Format Backups, Isolated Firmware, and Full Parity (Priority: P3 - Phase 1 macOS)
 
 **Goal**: Provide bidirectional `.baseconfig` and native `.apxconfig` backups, authenticated password viewing, restart/factory reset, model-gated USB Printer/WPS/Disks tabs, background monitoring, and an isolated Firmware Maintenance area
 
@@ -154,20 +132,20 @@ description: "Task list for AirPort Express & AirPort Utility Replacement"
 
 ### Implementation for User Story 5
 
-- [ ] T046 [P] [US5] Create `AuxiliaryHardwareConfiguration`, `ConfigurationBackup` (`.baseconfig` and `.apxconfig`), and `FirmwarePackage` / `FirmwareVerificationResult` models in `Sources/AirPortCore/Models/MaintenanceModels.swift`
-- [ ] T047 [US5] Implement `BackupService` supporting bidirectional `.baseconfig` (Apple plist) and native full-fidelity `.apxconfig` (JSON preserving Advanced Options) with full and selective import in `Sources/AirPortCore/Services/BackupService.swift`
-- [ ] T048 [P] [US5] Write round-trip and selective-import tests for `.baseconfig` and `.apxconfig` in `Tests/AirPortCoreTests/BackupTests/BackupServiceTests.swift`
-- [ ] T049 [US5] Implement `FirmwareService` supporting local `.basebinary` files, optional Apple catalog lookup, hardware model ID match, SHA-256 integrity verification, and confirmation-gated flashing in `Sources/AirPortCore/Services/FirmwareService.swift`
-- [ ] T050 [P] [US5] Build isolated `FirmwareMaintenanceView` (visually separated area, prominent bricking/power-loss warnings, backup reminder, verification summary, explicit acknowledgement) in `Sources/AirPortExpressApp/Views/Firmware/FirmwareMaintenanceView.swift`
-- [ ] T051 [P] [US5] Build model-gated Auxiliary Hardware view (USB Printer/WPS on Express; Disks/File Sharing on Extreme/Time Capsule) in `Sources/AirPortExpressApp/Views/Configuration/AuxiliaryHardwareView.swift`
-- [ ] T052 [US5] Wire Export/Import Backup sheets, authenticated Show Password / Equivalent Network Password, Restart, and Factory Restore confirmation flows in `Sources/AirPortExpressApp/Views/Components/MaintenanceActionsView.swift`
-- [ ] T053 [US5] Implement optional background problem monitor (amber status / offline alerts with user preferences) in `Sources/AirPortExpressApp/App/BackgroundMonitor.swift`
+- [ ] T037 [P] [US5] Create `AuxiliaryHardwareConfiguration`, `ConfigurationBackup` (`.baseconfig` and `.apxconfig`), and `FirmwarePackage` / `FirmwareVerificationResult` models in `Sources/AirPortCore/Models/MaintenanceModels.swift`
+- [ ] T038 [US5] Implement `BackupService` supporting bidirectional `.baseconfig` (Apple plist) and native full-fidelity `.apxconfig` (JSON preserving Advanced Options) with full and selective import in `Sources/AirPortCore/Services/BackupService.swift`
+- [ ] T039 [P] [US5] Write round-trip and selective-import tests for `.baseconfig` and `.apxconfig` in `Tests/AirPortCoreTests/BackupTests/BackupServiceTests.swift`
+- [ ] T040 [US5] Implement `FirmwareService` supporting local `.basebinary` files, optional Apple catalog lookup, hardware model ID match, SHA-256 integrity verification, and confirmation-gated flashing in `Sources/AirPortCore/Services/FirmwareService.swift`
+- [ ] T041 [P] [US5] Build isolated `FirmwareMaintenanceView` (visually separated area, prominent bricking/power-loss warnings, backup reminder, verification summary, explicit acknowledgement) in `Sources/AirPortExpressApp/Views/Firmware/FirmwareMaintenanceView.swift`
+- [ ] T042 [P] [US5] Build model-gated Auxiliary Hardware view (USB Printer/WPS on Express; Disks/File Sharing on Extreme/Time Capsule) in `Sources/AirPortExpressApp/Views/Configuration/AuxiliaryHardwareView.swift`
+- [ ] T043 [US5] Wire Export/Import Backup sheets, authenticated Show Password / Equivalent Network Password, Restart, and Factory Restore confirmation flows in `Sources/AirPortExpressApp/Views/Components/MaintenanceActionsView.swift`
+- [ ] T044 [US5] Implement optional background problem monitor (amber status / offline alerts with user preferences) in `Sources/AirPortExpressApp/App/BackgroundMonitor.swift`
 
 **Checkpoint**: Full 1:1 AirPort Utility parity and isolated Firmware Maintenance are complete
 
 ---
 
-## Phase 8: User Story 6 - User-Friendly Error Handling and Self-Maintaining Backend Error Logging (Priority: P3)
+## Phase 7: User Story 6 - User-Friendly Error Handling and Self-Maintaining Backend Error Logging (Priority: P3 - Phase 1 macOS)
 
 **Goal**: Ensure every frontend error is concise, plain-language, actionable, and emoji-free while backend logging persists error events only, redacts all secrets, and automatically cleans itself up
 
@@ -175,15 +153,15 @@ description: "Task list for AirPort Express & AirPort Utility Replacement"
 
 ### Implementation for User Story 6
 
-- [ ] T054 [P] [US6] Build reusable plain-language, emoji-free `ErrorBannerView` displaying `userTitle`, `userMessage`, and `nextStep` (zero raw codes or stack traces) in `Sources/AirPortExpressApp/Views/Components/ErrorBannerView.swift`
-- [ ] T055 [US6] Wire startup + periodic background log cleanup timer (`ErrorLogStore.pruneIfNeeded()`) and error-only recording hooks across `AirPortExpressApp` and `AirPortWebServer` in `Sources/AirPortCore/Logging/LogCleanupScheduler.swift`
-- [ ] T056 [P] [US6] Add end-to-end error handling tests verifying zero routine info logs, zero plaintext secrets on wrong-password/timeout failures, and bounded disk usage in `Tests/AirPortCoreTests/LoggingTests/ErrorHandlingIntegrationTests.swift`
+- [ ] T045 [P] [US6] Build reusable plain-language, emoji-free `ErrorBannerView` displaying `userTitle`, `userMessage`, and `nextStep` (zero raw codes or stack traces) in `Sources/AirPortExpressApp/Views/Components/ErrorBannerView.swift`
+- [ ] T046 [US6] Wire startup + periodic background log cleanup timer (`ErrorLogStore.pruneIfNeeded()`) and error-only recording hooks across `AirPortExpressApp` and `AirPortWebServer` in `Sources/AirPortCore/Logging/LogCleanupScheduler.swift`
+- [ ] T047 [P] [US6] Add end-to-end error handling tests verifying zero routine info logs, zero plaintext secrets on wrong-password/timeout failures, and bounded disk usage in `Tests/AirPortCoreTests/LoggingTests/ErrorHandlingIntegrationTests.swift`
 
 **Checkpoint**: End-to-end error UX and bounded, redacted error-only logging are verified
 
 ---
 
-## Phase 9: User Story 7 - Advanced AirPort Express Options (Power User Controls) (Priority: P3)
+## Phase 8: User Story 7 - Advanced AirPort Express Options (Power User Controls) (Priority: P3 - Phase 1 macOS)
 
 **Goal**: Expose capabilities omitted from modern Apple AirPort Utility inside a clearly separated Advanced section so everyday screens remain uncluttered
 
@@ -191,12 +169,34 @@ description: "Task list for AirPort Express & AirPort Utility Replacement"
 
 ### Implementation for User Story 7
 
-- [ ] T057 [P] [US7] Create `AdvancedConfiguration` models (SNMP, remote syslog, status LED mode, wireless radio tuning [transmit power 10-100%], Ethernet speed/duplex, static routes, `RawPropertyEntry`) in `Sources/AirPortCore/Models/AdvancedModels.swift`
-- [ ] T058 [US7] Implement `AdvancedConfigurationService` (SNMP `syPR`, remote syslog, device log viewer, LED/radio/Ethernet/static-route codecs, and guarded raw property read/write) in `Sources/AirPortCore/Services/AdvancedConfigurationService.swift`
-- [ ] T059 [US7] Build isolated `AdvancedOptionsView` (hidden behind dedicated Advanced navigation entry, plain-language impact notes, confirmation + backup reminder before raw edits) in `Sources/AirPortExpressApp/Views/Advanced/AdvancedOptionsView.swift`
-- [ ] T060 [P] [US7] Build read-only `AirPlayDiagnosticsView` showing live `_airplay._tcp` / `_raop._tcp` speaker name, reachability, protocol/firmware info, and access state in `Sources/AirPortExpressApp/Views/Advanced/AirPlayDiagnosticsView.swift`
+- [ ] T048 [P] [US7] Create `AdvancedConfiguration` models (SNMP, remote syslog, status LED mode, wireless radio tuning [transmit power 10-100%], Ethernet speed/duplex, static routes, `RawPropertyEntry`) in `Sources/AirPortCore/Models/AdvancedModels.swift`
+- [ ] T049 [US7] Implement `AdvancedConfigurationService` (SNMP `syPR`, remote syslog, device log viewer, LED/radio/Ethernet/static-route codecs, and guarded raw property read/write) in `Sources/AirPortCore/Services/AdvancedConfigurationService.swift`
+- [ ] T050 [US7] Build isolated `AdvancedOptionsView` (hidden behind dedicated Advanced navigation entry, plain-language impact notes, confirmation + backup reminder before raw edits) in `Sources/AirPortExpressApp/Views/Advanced/AdvancedOptionsView.swift`
+- [ ] T051 [P] [US7] Build read-only `AirPlayDiagnosticsView` showing live `_airplay._tcp` / `_raop._tcp` speaker name, reachability, protocol/firmware info, and access state in `Sources/AirPortExpressApp/Views/Advanced/AirPlayDiagnosticsView.swift`
 
-**Checkpoint**: Power-user Advanced Options and AirPlay 2 diagnostics are complete and isolated
+**Checkpoint**: All Phase 1 macOS services and views (including Advanced Options and AirPlay 2 diagnostics) are complete
+
+---
+
+## Phase 9: User Story 4 - Cross-Platform and Network Access via Password-Protected HTTPS Web UI (Priority: P2 - Phase 2 Delivery)
+
+**Goal**: Deliver cross-platform LAN management on macOS, Linux, and Windows through an optional password-protected HTTPS Web UI reusing all completed `AirPortCore` services from Phases 2-8
+
+**Independent Test**: Start `AirPortWebServer`, confirm unauthenticated requests return `401 Unauthorized`, verify HTTPS default, `409 Conflict` on stale concurrent edits, and `429` rate limiting on repeated failed sign-ins, then sign in from a browser and inspect/configure an AirPort Express
+
+### Implementation for User Story 4
+
+- [ ] T052 [P] [US4] Implement cross-platform mDNS discovery adapter for Linux and Windows in `Sources/AirPortCore/Discovery/CrossPlatformDiscoveryProvider.swift`
+- [ ] T053 [P] [US4] Implement Linux Secret Service and Windows Credential Manager adapters for `CredentialStore` in `Sources/AirPortCore/Storage/CrossPlatformCredentialStore.swift`
+- [ ] T054 [P] [US4] Implement Web UI password hashing, `WebSession` cookie manager (`HttpOnly; SameSite=Strict; Secure`), idle expiration, and per-IP sliding-window `RateLimiter` (`429`) in `Sources/AirPortWebServer/Auth/WebAuthManager.swift`
+- [ ] T055 [P] [US4] Implement local HTTPS default with auto-generated self-signed or user-supplied TLS certificate loader and explicit `--allow-http` override in `Sources/AirPortWebServer/TLS/TLSConfigurationProvider.swift`
+- [ ] T056 [US4] Implement HTTP/TLS server and REST route handlers matching `contracts/web-ui-api.md` (including `confirmationToken` enforcement, `409 Conflict` stale-snapshot handling, and standard plain-language error envelope) in `Sources/AirPortWebServer/Server/AirPortWebServer.swift` and `Sources/AirPortWebServer/Routes/DeviceRoutes.swift`
+- [ ] T057 [US4] Build clean, uncluttered, professional, zero-emoji browser frontend (sign-in, topology, AirPlay 2, core config, Advanced, isolated Firmware) in `Sources/AirPortWebServer/StaticWebUI/`
+- [ ] T058 [P] [US4] Write integration tests verifying `401` unauthenticated rejection, HTTPS default, session expiry, `409 Conflict` concurrent-edit response, and `429` brute-force rate limiting in `Tests/AirPortWebServerTests/WebServerSecurityTests.swift`
+- [ ] T059 [P] [US4] Implement optional headless CLI launcher (`AirPortCLI`) supporting discovery, read-only status, and starting `AirPortWebServer` in `Sources/AirPortCLI/main.swift`
+- [ ] T060 [US4] Add optional Web UI server toggle and password setup controls inside macOS app Preferences in `Sources/AirPortExpressApp/Views/Configuration/AppPreferencesView.swift`
+
+**Checkpoint**: Cross-platform password-protected HTTPS Web UI is independently runnable and verified
 
 ---
 
@@ -219,10 +219,10 @@ description: "Task list for AirPort Express & AirPort Utility Replacement"
 - **Foundational (Phase 2)**: Depends on Phase 1 — blocks all user stories
 - **US1 (Phase 3, P1 - MVP)** and **US2 (Phase 4, P1)**: Depend on Phase 2; US2 integrates confirmation sheet and `AppViewModel` from US1
 - **US3 (Phase 5, P2)**: Depends on Phase 2 and US1 detail container/confirmation flow
-- **US4 (Phase 6, P2 - Phase 2 Delivery)**: Depends on Phase 2 (`AirPortCore`); can proceed alongside or after US3/US5/US7
-- **US5 (Phase 7, P3)**: Depends on Phase 2 (`SafetyGuard`, `ACPClient`) and US1 shell
-- **US6 (Phase 8, P3)**: Depends on Phase 2 (`ErrorLogStore`, `UserFacingError`)
-- **US7 (Phase 9, P3)**: Depends on Phase 2 and US1 shell; integrates with US5 `.apxconfig` backup
+- **US5 (Phase 6, P3)**: Depends on Phase 2 (`SafetyGuard`, `ACPClient`) and US1 shell
+- **US6 (Phase 7, P3)**: Depends on Phase 2 (`ErrorLogStore`, `UserFacingError`)
+- **US7 (Phase 8, P3)**: Depends on Phase 2 and US1 shell; integrates with US5 `.apxconfig` backup
+- **US4 (Phase 9, P2 - Phase 2 Delivery)**: Depends on `AirPortCore` services completed in Phases 2–8 (`BackupService`, `FirmwareService`, `AdvancedConfigurationService`)
 - **Polish (Phase 10)**: Depends on all desired phases being complete
 
 ### Parallel Opportunities
@@ -232,9 +232,9 @@ description: "Task list for AirPort Express & AirPort Utility Replacement"
 - Phase 3 (US1): `T015`, `T016` in parallel; `T020`, `T021`, `T022` in parallel after `T018`–`T019`
 - Phase 4 (US2): `T023`, `T025`, `T026` in parallel
 - Phase 5 (US3): `T031`, `T032`, `T033`, `T034`, `T035` in parallel after `T029`–`T030`
-- Phase 6 (US4): `T037`, `T038`, `T039`, `T040`, `T043`, `T044` in parallel
-- Phase 7 (US5): `T046`, `T048`, `T050`, `T051` in parallel
-- Phase 9 (US7): `T057`, `T060` in parallel
+- Phase 6 (US5): `T037`, `T039`, `T041`, `T042` in parallel
+- Phase 8 (US7): `T048`, `T051` in parallel
+- Phase 9 (US4): `T052`, `T053`, `T054`, `T055`, `T058`, `T059` in parallel
 - Phase 10: `T061`, `T062` in parallel
 
 ---
@@ -249,7 +249,7 @@ description: "Task list for AirPort Express & AirPort Utility Replacement"
 5. **STOP and VALIDATE** against `Sky Lounge APE` (`10.10.30.128`)
 
 ### Phase 1 Full macOS Release
-- Add Phase 5 (US3 Core Config), Phase 7 (US5 Parity, Backups & Isolated Firmware), Phase 8 (US6 Error UX & Logging Scheduler), Phase 9 (US7 Advanced Options), and Phase 10 (Polish)
+- Add Phase 5 (US3 Core Config), Phase 6 (US5 Parity, Backups & Isolated Firmware), Phase 7 (US6 Error UX & Logging Scheduler), and Phase 8 (US7 Advanced Options)
 
 ### Phase 2 Cross-Platform Network Release
-- Complete Phase 6 (US4 Password-Protected HTTPS Web UI for macOS, Linux, and Windows)
+- Add Phase 9 (US4 Password-Protected HTTPS Web UI for macOS, Linux, and Windows) and Phase 10 (Polish & Audits)

@@ -142,3 +142,35 @@ public protocol ErrorLogStore: Sendable {
 - `SecretValue` never exposes its underlying string in `CustomStringConvertible`, `debugDescription`, or JSON encoding.
 - Before writing any line to disk, `ErrorLogStore` scrubs password/passphrase/key/token patterns and known active session secrets.
 - Successful operations never invoke `recordError`.
+
+## 8. Higher-Level Domain Services
+
+Both `AirPortExpressApp` (Phase 1) and `AirPortWebServer` (Phase 2) consume these shared domain service contracts layered over `ACPClient` and `SafetyGuard`:
+
+```swift
+public protocol InspectionService: Sendable {
+    func fetchSummary(session: ACPSession) async throws -> AirPortBaseStation
+    func fetchConnectedClients(session: ACPSession) async throws -> [ConnectedClient]
+    func fetchWarnings(session: ACPSession) async throws -> [DeviceWarning]
+}
+
+public protocol AirPlayService: Sendable {
+    func readAirPlayConfig(session: ACPSession) async throws -> AirPlayConfiguration
+    func stageAirPlayUpdate(current: DeviceConfigurationSnapshot, proposed: AirPlayConfiguration) throws -> PendingChangeSet
+    func applyAirPlayUpdate(session: ACPSession, changeSet: PendingChangeSet, confirmationToken: String) async throws -> AirPlayConfiguration
+}
+
+public protocol ConfigurationService: Sendable {
+    func readCoreConfig(session: ACPSession) async throws -> CoreConfigurationSnapshot
+    func validate(proposed: CoreConfigurationSnapshot) throws
+    func stageCoreUpdate(current: DeviceConfigurationSnapshot, proposed: CoreConfigurationSnapshot) throws -> PendingChangeSet
+    func applyCoreUpdate(session: ACPSession, changeSet: PendingChangeSet, confirmationToken: String) async throws -> CoreConfigurationSnapshot
+}
+
+public protocol AdvancedConfigurationService: Sendable {
+    func readAdvancedConfig(session: ACPSession) async throws -> AdvancedConfiguration
+    func readDeviceLogs(session: ACPSession) async throws -> [String]
+    func stageAdvancedUpdate(current: DeviceConfigurationSnapshot, proposed: AdvancedConfiguration) throws -> PendingChangeSet
+    func applyAdvancedUpdate(session: ACPSession, changeSet: PendingChangeSet, confirmationToken: String) async throws -> AdvancedConfiguration
+}
+```
