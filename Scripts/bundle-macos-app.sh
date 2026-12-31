@@ -12,6 +12,9 @@ RESOURCES_DIR="$CONTENTS_DIR/Resources"
 
 echo "Building $PRODUCT_NAME (release, arm64)..."
 cd "$ROOT_DIR"
+if [[ -z "${DEVELOPER_DIR:-}" && -d "/Applications/Xcode.app/Contents/Developer" ]]; then
+    export DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer"
+fi
 swift build -c release --product "$PRODUCT_NAME"
 
 BIN_PATH="$(swift build -c release --show-bin-path)/$PRODUCT_NAME"

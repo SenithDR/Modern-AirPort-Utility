@@ -186,15 +186,15 @@ description: "Task list for AirPort Express & AirPort Utility Replacement"
 
 ### Implementation for User Story 4
 
-- [ ] T052 [P] [US4] Implement cross-platform mDNS discovery adapter for Linux and Windows in `Sources/AirPortCore/Discovery/CrossPlatformDiscoveryProvider.swift`
-- [ ] T053 [P] [US4] Implement Linux Secret Service and Windows Credential Manager adapters for `CredentialStore` in `Sources/AirPortCore/Storage/CrossPlatformCredentialStore.swift`
-- [ ] T054 [P] [US4] Implement Web UI password hashing, `WebSession` cookie manager (`HttpOnly; SameSite=Strict; Secure`), idle expiration, and per-IP sliding-window `RateLimiter` (`429`) in `Sources/AirPortWebServer/Auth/WebAuthManager.swift`
-- [ ] T055 [P] [US4] Implement local HTTPS default with auto-generated self-signed or user-supplied TLS certificate loader and explicit `--allow-http` override in `Sources/AirPortWebServer/TLS/TLSConfigurationProvider.swift`
-- [ ] T056 [US4] Implement HTTP/TLS server and REST route handlers matching `contracts/web-ui-api.md` (including `confirmationToken` enforcement, `409 Conflict` stale-snapshot handling, and standard plain-language error envelope) in `Sources/AirPortWebServer/Server/AirPortWebServer.swift` and `Sources/AirPortWebServer/Routes/DeviceRoutes.swift`
-- [ ] T057 [US4] Build clean, uncluttered, professional, zero-emoji browser frontend (sign-in, topology, AirPlay 2, core config, Advanced, isolated Firmware) in `Sources/AirPortWebServer/StaticWebUI/`
-- [ ] T058 [P] [US4] Write integration tests verifying `401` unauthenticated rejection, HTTPS default, session expiry, `409 Conflict` concurrent-edit response, and `429` brute-force rate limiting in `Tests/AirPortWebServerTests/WebServerSecurityTests.swift`
-- [ ] T059 [P] [US4] Implement optional headless CLI launcher (`AirPortCLI`) supporting discovery, read-only status, and starting `AirPortWebServer` in `Sources/AirPortCLI/main.swift`
-- [ ] T060 [US4] Add optional Web UI server toggle and password setup controls inside macOS app Preferences in `Sources/AirPortExpressApp/Views/Configuration/AppPreferencesView.swift`
+- [X] T052 [P] [US4] Implement cross-platform mDNS discovery adapter for Linux and Windows in `Sources/AirPortCore/Discovery/CrossPlatformDiscoveryProvider.swift`
+- [X] T053 [P] [US4] Implement Linux Secret Service and Windows Credential Manager adapters for `CredentialStore` in `Sources/AirPortCore/Storage/CrossPlatformCredentialStore.swift`
+- [X] T054 [P] [US4] Implement Web UI password hashing, `WebSession` cookie manager (`HttpOnly; SameSite=Strict; Secure`), idle expiration, and per-IP sliding-window `RateLimiter` (`429`) in `Sources/AirPortWebServer/Auth/WebAuthManager.swift`
+- [X] T055 [P] [US4] Implement local HTTPS default with auto-generated self-signed or user-supplied TLS certificate loader and explicit `--allow-http` override in `Sources/AirPortWebServer/TLS/TLSConfigurationProvider.swift`
+- [X] T056 [US4] Implement HTTP/TLS server and REST route handlers matching `contracts/web-ui-api.md` (including `confirmationToken` enforcement, `409 Conflict` stale-snapshot handling, and standard plain-language error envelope) in `Sources/AirPortWebServer/Server/AirPortWebServer.swift` and `Sources/AirPortWebServer/Routes/DeviceRoutes.swift`
+- [X] T057 [US4] Build clean, uncluttered, professional, zero-emoji browser frontend (sign-in, topology, AirPlay 2, core config, Advanced, isolated Firmware) in `Sources/AirPortWebServer/StaticWebUI/`
+- [X] T058 [P] [US4] Write integration tests verifying `401` unauthenticated rejection, HTTPS default, session expiry, `409 Conflict` concurrent-edit response, and `429` brute-force rate limiting in `Tests/AirPortWebServerTests/WebServerSecurityTests.swift`
+- [X] T059 [P] [US4] Implement optional headless CLI launcher (`AirPortCLI`) supporting discovery, read-only status, and starting `AirPortWebServer` in `Sources/AirPortCLI/main.swift`
+- [X] T060 [US4] Add optional Web UI server toggle and password setup controls inside macOS app Preferences in `Sources/AirPortExpressApp/Views/Configuration/AppPreferencesView.swift`
 
 **Checkpoint**: Cross-platform password-protected HTTPS Web UI is independently runnable and verified
 
@@ -204,10 +204,10 @@ description: "Task list for AirPort Express & AirPort Utility Replacement"
 
 **Purpose**: Final audits, packaging verification, live read-only validation, and documentation readiness
 
-- [ ] T061 [P] Run automated zero-emoji audit across all `Sources/` UI strings, error messages, Web UI assets, and docs, and fix any violations
-- [ ] T062 [P] Verify `Scripts/bundle-macos-app.sh` produces a clean ARM64 macOS `.app` bundle with zero private framework links (`otool -L` verification)
-- [ ] T063 Execute full `specs/001-airport-express-utility/quickstart.md` validation (including read-only live check against `Sky Lounge APE` / `10.10.30.128`)
-- [ ] T064 Update `README.md` with build/run instructions and prepare outline for the post-serviceable User Manual in `docs/USER_MANUAL.md`
+- [X] T061 [P] Run automated zero-emoji audit across all `Sources/` UI strings, error messages, Web UI assets, and docs, and fix any violations
+- [X] T062 [P] Verify `Scripts/bundle-macos-app.sh` produces a clean ARM64 macOS `.app` bundle with zero private framework links (`otool -L` verification)
+- [X] T063 Execute full `specs/001-airport-express-utility/quickstart.md` validation (including read-only live check against `Sky Lounge APE` / `10.10.30.128`)
+- [X] T064 Update `README.md` with build/run instructions and prepare outline for the post-serviceable User Manual in `docs/USER_MANUAL.md`
 
 ---
 

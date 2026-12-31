@@ -26,6 +26,9 @@ struct AirPortExpressApp: App {
                 .keyboardShortcut("r", modifiers: [.command])
             }
         }
+        Settings {
+            AppPreferencesView(backgroundMonitoringEnabled: $viewModel.backgroundMonitoringEnabled)
+        }
     }
 }
 
