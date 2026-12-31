@@ -4,11 +4,11 @@ import Foundation
 /// Credential-free sanitized fixtures for deterministic unit testing.
 enum SanitizedFixtures {
     static let a1392Properties: [String: ACPPropertyValue] = [
-        ACPPropertyKey.baseStationName: .string("Sky Lounge APE"),
+        ACPPropertyKey.baseStationName: .string("Living Room Base Station"),
         ACPPropertyKey.firmwareVersion: .string("7.8.1"),
         ACPPropertyKey.modelCode: .uint32(115),
         ACPPropertyKey.airPlayEnabled: .bool(true),
-        ACPPropertyKey.airPlaySpeakerName: .string("Sky Lounge"),
+        ACPPropertyKey.airPlaySpeakerName: .string("Living Room"),
         ACPPropertyKey.airPlayOverWAN: .bool(false),
         ACPPropertyKey.homeKitManaged: .bool(false),
         ACPPropertyKey.wirelessMode: .uint32(0), // off (wired Ethernet)
@@ -30,13 +30,13 @@ enum SanitizedFixtures {
     <plist version="1.0">
     <dict>
         <key>syNm</key>
-        <string>Sky Lounge APE</string>
+        <string>Living Room Base Station</string>
         <key>syVs</key>
         <string>7.8.1</string>
         <key>syAP</key>
         <integer>115</integer>
         <key>auNN</key>
-        <string>Sky Lounge</string>
+        <string>Living Room</string>
         <key>auRR</key>
         <true/>
     </dict>

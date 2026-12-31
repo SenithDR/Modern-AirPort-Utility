@@ -206,7 +206,7 @@ description: "Task list for AirPort Express & AirPort Utility Replacement"
 
 - [X] T061 [P] Run automated zero-emoji audit across all `Sources/` UI strings, error messages, Web UI assets, and docs, and fix any violations
 - [X] T062 [P] Verify `Scripts/bundle-macos-app.sh` produces a clean ARM64 macOS `.app` bundle with zero private framework links (`otool -L` verification)
-- [X] T063 Execute full `specs/001-airport-express-utility/quickstart.md` validation (including read-only live check against `Sky Lounge APE` / `10.10.30.128`)
+- [X] T063 Execute full `specs/001-airport-express-utility/quickstart.md` validation (including read-only live check against `Living Room Base Station` / `10.0.1.1`)
 - [X] T064 Update `README.md` with build/run instructions and prepare outline for the post-serviceable User Manual in `docs/USER_MANUAL.md`
 
 ---
@@ -215,8 +215,8 @@ description: "Task list for AirPort Express & AirPort Utility Replacement"
 
 ### Phase Dependencies
 
-- **Setup (Phase 1)**: No dependencies — start immediately
-- **Foundational (Phase 2)**: Depends on Phase 1 — blocks all user stories
+- **Setup (Phase 1)**: No dependencies - start immediately
+- **Foundational (Phase 2)**: Depends on Phase 1 - blocks all user stories
 - **US1 (Phase 3, P1 - MVP)** and **US2 (Phase 4, P1)**: Depend on Phase 2; US2 integrates confirmation sheet and `AppViewModel` from US1
 - **US3 (Phase 5, P2)**: Depends on Phase 2 and US1 detail container/confirmation flow
 - **US5 (Phase 6, P3)**: Depends on Phase 2 (`SafetyGuard`, `ACPClient`) and US1 shell
@@ -246,7 +246,7 @@ description: "Task list for AirPort Express & AirPort Utility Replacement"
 2. Complete Phase 2: Foundational (`T005`–`T014`)
 3. Complete Phase 3: US1 Discovery & Read-Only Inspection (`T015`–`T022`)
 4. Complete Phase 4: US2 AirPlay & AirPlay 2 Configuration (`T023`–`T028`)
-5. **STOP and VALIDATE** against `Sky Lounge APE` (`10.10.30.128`)
+5. **STOP and VALIDATE** against `Living Room Base Station` (`10.0.1.1`)
 
 ### Phase 1 Full macOS Release
 - Add Phase 5 (US3 Core Config), Phase 6 (US5 Parity, Backups & Isolated Firmware), Phase 7 (US6 Error UX & Logging Scheduler), and Phase 8 (US7 Advanced Options)

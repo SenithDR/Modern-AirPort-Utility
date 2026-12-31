@@ -9,7 +9,7 @@ This document serves as the structured outline for the full User Manual, ready f
 
 ## 2. Discovering and Connecting to AirPort Express
 - Automatic Bonjour discovery (`_airport._tcp`, `_airplay._tcp`, `_raop._tcp`)
-- Using **Configure Other** to connect directly by IP address (for example, `10.10.30.128`)
+- Using **Configure Other** to connect directly by IP address (for example, `10.0.1.1`)
 - Optional per-device password storage in macOS Keychain (opt-in only)
 
 ## 3. Managing AirPlay and AirPlay 2 Audio

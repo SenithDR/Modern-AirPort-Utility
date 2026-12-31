@@ -26,9 +26,9 @@ struct ErrorHandlingIntegrationTests {
         // Wrong password failure writes redacted entry.
         await store.recordError(
             operation: "acp.connect",
-            deviceIdentifier: "10.10.30.128",
+            deviceIdentifier: "10.0.1.1",
             error: .invalidPassword(),
-            diagnosticDetail: "Attempted password=MyHomeAirPlayPw! against 10.10.30.128:5009"
+            diagnosticDetail: "Attempted password=MyHomeAirPlayPw! against 10.0.1.1:5009"
         )
         entries = await store.readEntries()
         #expect(entries.count == 1)

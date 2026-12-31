@@ -21,7 +21,7 @@ struct BackupServiceTests {
         )
         #expect(exported.includesAdvancedOptions == false)
         let imported = try service.importBackup(data: exported.payload, format: .baseconfig, deviceId: "a1392")
-        #expect(imported.properties[ACPPropertyKey.airPlaySpeakerName] == .string("Sky Lounge"))
+        #expect(imported.properties[ACPPropertyKey.airPlaySpeakerName] == .string("Living Room"))
         #expect(imported.properties[ACPPropertyKey.snmpEnabled] == nil)
     }
 
@@ -52,7 +52,7 @@ struct BackupServiceTests {
             deviceId: "a1392",
             selectedSections: [.airPlay]
         )
-        #expect(airPlayOnly.properties[ACPPropertyKey.airPlaySpeakerName] == .string("Sky Lounge"))
+        #expect(airPlayOnly.properties[ACPPropertyKey.airPlaySpeakerName] == .string("Living Room"))
         #expect(airPlayOnly.properties[ACPPropertyKey.transmitPower] == nil)
     }
 }

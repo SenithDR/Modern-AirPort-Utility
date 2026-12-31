@@ -6,7 +6,7 @@ This guide documents how to validate the project end-to-end once implementation 
 
 ## Prerequisites
 - macOS 26+ / 27+ on Apple Silicon (`arm64`) with Swift 6.4+ (`swift --version`)
-- Optional live hardware for read-only verification: AirPort Express 2nd Generation (A1392) online on the local network (e.g., `Sky Lounge APE` / `10.10.30.128`)
+- Optional live hardware for read-only verification: AirPort Express 2nd Generation (A1392) online on the local network (e.g., `Living Room Base Station` / `10.0.1.1`)
 - Reference app `AirPort Utility.app` remains untouched and ignored by Git
 
 ## 1. Build & Automated Tests
@@ -27,7 +27,7 @@ Expected outcome:
 swift run AirPortExpressApp
 ```
 Expected checks:
-- **Discovery (SC-001)**: `Sky Lounge APE` (`AirPort10,115`, firmware `7.8.1`) appears automatically within 10 seconds alongside its AirPlay 2 speaker `Sky Lounge`.
+- **Discovery (SC-001)**: `Living Room Base Station` (`AirPort10,115`, firmware `7.8.1`) appears automatically within 10 seconds alongside its AirPlay 2 speaker `Living Room`.
 - **Direct IP (FR-002)**: "Configure Other" connects cleanly using the device IP address and password.
 - **Read-Only Safety (FR-004)**: Opening and inspecting Base Station, AirPlay, Wireless, Internet, Network, and Advanced views performs zero writes to the device.
 - **AirPlay 2 Panel (SC-002)**: Displays enabled state, speaker name, password status, AirPlay over WAN, and HomeKit-managed indicator.
@@ -35,7 +35,7 @@ Expected checks:
 - **Isolated Firmware Area (FR-014)**: Firmware Update/Rollback lives in its own separate area with prominent bricking/safety warnings and requires verification + explicit confirmation.
 
 ## 3. Error Handling & Error-Only Backend Logging Validation
-1. Attempt to connect with an incorrect password and with an unreachable IP (e.g., `10.10.30.250`).
+1. Attempt to connect with an incorrect password and with an unreachable IP (e.g., `192.0.2.250`).
 2. Confirm the frontend displays concise, plain-language, actionable messages with zero stack traces, hex codes, or emojis.
 3. Inspect the backend error log directory:
    - Confirm only error events are recorded (zero entries from successful discovery/inspection).

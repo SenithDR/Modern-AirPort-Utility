@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Input**: User description: "1. Search for all the features available in the airport utility. 2. Main focus for now is Airport Express config and AirPlay config. 3. I have an Airport Express 2 A1392 conntect and online at 30.128 ip. 4. Found exsting 2 projects on this a. https://github.com/jackhumphries/airport-utility b. https://github.com/tdsojohn/airport-express-tools 5. Try to make it support not only MacOs but also Linux and Windows maybe even as a password protected webui so itll work across the network. 6. When making the app avoid use of emojis and keep it 100% professional. Keep error messages on the front end user friendly while logging in the backend in detail for debugging. (clear them periodically to avoid taking space; log only errors); Follow-up: Not only the error messages must be user-friendly; the UI itself must be very user-friendly and straightforward, emoji-free, and professional.; Follow-up 2: Expose advanced AirPort Express features not shown in Apple AirPort Utility as Advanced Options; maintain a Git repository with main project descriptions; produce a User Manual once the app reaches a serviceable level."
+**Input**: User description: "1. Search for all the features available in the airport utility. 2. Main focus for now is Airport Express config and AirPlay config. 3. I have an Airport Express 2 A1392 conntect and online at local IP. 4. Found exsting 2 projects on this a. https://github.com/jackhumphries/airport-utility b. https://github.com/tdsojohn/airport-express-tools 5. Try to make it support not only MacOs but also Linux and Windows maybe even as a password protected webui so itll work across the network. 6. When making the app avoid use of emojis and keep it 100% professional. Keep error messages on the front end user friendly while logging in the backend in detail for debugging. (clear them periodically to avoid taking space; log only errors); Follow-up: Not only the error messages must be user-friendly; the UI itself must be very user-friendly and straightforward, emoji-free, and professional.; Follow-up 2: Expose advanced AirPort Express features not shown in Apple AirPort Utility as Advanced Options; maintain a Git repository with main project descriptions; produce a User Manual once the app reaches a serviceable level."
 
 ## Clarifications
 
@@ -22,7 +22,7 @@
 
 ### User Story 1 - Discover, Connect, and Inspect AirPort Express Devices (Priority: P1)
 
-A home network owner opens the utility to see all AirPort base stations on their local network—or connects directly to a known AirPort Express by its IP address (such as a 2nd-generation A1392 unit on a local subnet)—and inspects its current health, connectivity, firmware version, and active configuration without altering any device settings.
+A home network owner opens the utility to see all AirPort base stations on their local network, or connects directly to a known AirPort Express by its IP address (such as a 2nd-generation A1392 unit on a local subnet), and inspects its current health, connectivity, firmware version, and active configuration without altering any device settings.
 
 **Why this priority**: Reliable discovery, direct IP access, and safe read-only inspection are the foundation for every management workflow and immediately replace the monitoring role of Apple's retiring AirPort Utility.
 
@@ -54,7 +54,7 @@ A user who relies on AirPort Express hardware (specifically the 2nd-generation A
 
 ### User Story 3 - Configure Core AirPort Express Base Station, Wireless, Internet, and Network Settings (Priority: P2)
 
-A user configures their AirPort Express beyond AirPlay—managing the Base Station identity and password, choosing how it connects to the network (joining an existing Wi-Fi network, disabling Wi-Fi for wired Ethernet-only AirPlay 2 operation, extending a network, or creating a network), configuring Internet addressing (DHCP, Static IP, PPPoE, IPv6), and selecting Network routing mode (Bridge Mode, DHCP Only, or DHCP and NAT).
+A user configures their AirPort Express beyond AirPlay, managing the Base Station identity and password, choosing how it connects to the network (joining an existing Wi-Fi network, disabling Wi-Fi for wired Ethernet-only AirPlay 2 operation, extending a network, or creating a network), configuring Internet addressing (DHCP, Static IP, PPPoE, IPv6), and selecting Network routing mode (Bridge Mode, DHCP Only, or DHCP and NAT).
 
 **Why this priority**: AirPort Express devices used as AirPlay 2 receivers frequently require changing Wi-Fi credentials, switching between wired Ethernet (Wi-Fi Off / Bridge Mode) and wireless Client Mode, or updating static IP/DNS settings when home routers change.
 
@@ -102,7 +102,7 @@ A user performs full AirPort Utility lifecycle and advanced network administrati
 
 ### User Story 6 - User-Friendly Error Handling and Self-Maintaining Backend Error Logging (Priority: P3)
 
-When an error occurs (such as an incorrect password, unreachable base station, timeout, or invalid configuration), the user sees a clear, plain-language, actionable message in the interface—never raw technical exceptions or emojis—while the backend records detailed diagnostic information exclusively for error events, with sensitive secrets redacted and old logs automatically cleaned up so disk usage stays bounded.
+When an error occurs (such as an incorrect password, unreachable base station, timeout, or invalid configuration), the user sees a clear, plain-language, actionable message in the interface, never raw technical exceptions or emojis, while the backend records detailed diagnostic information exclusively for error events, with sensitive secrets redacted and old logs automatically cleaned up so disk usage stays bounded.
 
 **Why this priority**: Ensures the application feels polished and trustworthy during daily use while remaining straightforward to debug when rare network or protocol failures occur.
 
@@ -183,7 +183,7 @@ A power user opts into a clearly separated "Advanced" section (hidden by default
 - **FR-027**: System MUST provide read-only AirPlay 2 endpoint diagnostics (showing advertised speaker name, reachability, and pairing/access state) and a guarded raw configuration property inspector that warns the user and encourages exporting a backup before any raw modification.
 
 #### Presentation, Error Handling & Logging
-- **FR-020**: Every user-facing interface (native macOS app, Web UI, CLI, navigation, configuration forms, labels, alerts, menus, and status indicators) MUST be straightforward, uncluttered, and easy to navigate—using clear visual hierarchy, plain-language labels, brief inline guidance for non-obvious networking options, a strictly professional tone, and zero emojis.
+- **FR-020**: Every user-facing interface (native macOS app, Web UI, CLI, navigation, configuration forms, labels, alerts, menus, and status indicators) MUST be straightforward, uncluttered, and easy to navigate, using clear visual hierarchy, plain-language labels, brief inline guidance for non-obvious networking options, a strictly professional tone, and zero emojis.
 - **FR-021**: All frontend error messages MUST be concise, plain-language, and user-friendly, explaining the issue and next step without exposing raw stack traces, internal protocol error codes, or technical dumps.
 - **FR-022**: The backend MUST log detailed diagnostic information strictly for error events (omitting routine informational/success logs) to support troubleshooting, and MUST redact all sensitive secrets (base station passwords, Wi-Fi passphrases, AirPlay passwords, Web UI passwords) before writing.
 - **FR-023**: The backend MUST automatically clean up and rotate error logs on a periodic schedule and enforce a storage size cap so logs never consume excessive disk space.
@@ -215,7 +215,7 @@ A power user opts into a clearly separated "Advanced" section (hidden by default
 
 - **Constitution Alignment for Multi-Platform Delivery**: Per the project constitution, macOS Apple Silicon receives a native Liquid Glass desktop application (Principles I and III). To fulfill cross-platform support (macOS, Linux, Windows) and network accessibility without violating the macOS native requirement, delivery is phased: Phase 1 builds the shared cross-platform core and native macOS Liquid Glass desktop app; Phase 2 adds the cross-platform, password-protected Web UI service runnable on macOS, Linux, and Windows.
 - **Clean-Room Interoperability**: Existing open-source community projects (`jackhumphries/airport-utility` and `tdsojohn/airport-express-tools`) and non-destructive, read-only observation of the local `AirPort Utility.app` serve strictly as interoperability references; all application code and visual assets will be authored clean-room in compliance with Constitution Principles IV and V.
-- **Target Hardware Scope**: Primary verification targets 802.11n/802.11ac AirPort base stations running 7.x firmware, with AirPort Express 2nd Generation (A1392) configured as an AirPlay 2 receiver as the P1 reference device (including direct IP access on local subnets such as `x.x.30.128`). Legacy pre-7.x 802.11g base stations are out of scope for v1 and will display a clear unsupported-model notice if discovered.
+- **Target Hardware Scope**: Primary verification targets 802.11n/802.11ac AirPort base stations running 7.x firmware, with AirPort Express 2nd Generation (A1392) configured as an AirPlay 2 receiver as the P1 reference device (including direct IP access on local subnets such as `10.0.1.1`). Legacy pre-7.x 802.11g base stations are out of scope for v1 and will display a clear unsupported-model notice if discovered.
 - **Web UI Network Exposure**: The password-protected Web UI is intended for trusted local-area network (LAN) administration by default and is disabled until explicitly enabled and configured with an access password by the user.
 - **Default Error Log Retention**: Unless customized by the user, automatic periodic cleanup retains backend error logs for up to 14 days and caps total error log disk usage at 10 MB, rotating and pruning older entries automatically.
 - **Legacy Apple Cloud Services**: Deprecated Apple cloud services previously present in AirPort Utility (such as Back to My Mac, which Apple discontinued in 2019) are omitted from active configuration unless needed purely for read-only display of legacy stored profiles.

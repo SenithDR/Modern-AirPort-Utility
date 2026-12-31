@@ -11,7 +11,7 @@ struct SafetyGuardTests {
             deviceId: "a1392-1",
             snapshotVersion: "v1",
             properties: [
-                ACPPropertyKey.airPlaySpeakerName: .string("Sky Lounge"),
+                ACPPropertyKey.airPlaySpeakerName: .string("Living Room"),
                 ACPPropertyKey.baseStationPassword: .string("old-secret"),
                 ACPPropertyKey.wirelessMode: .uint32(2),
                 ACPPropertyKey.routerMode: .uint32(2)

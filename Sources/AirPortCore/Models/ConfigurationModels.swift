@@ -203,7 +203,7 @@ public struct InternetConfiguration: Sendable, Equatable {
     public func validate() throws {
         if connectionMethod == .staticIP {
             guard IPAddressValidator.isValidIPv4(ipv4Address) else {
-                throw UserFacingError.invalidInput(field: "IPv4 Address", reason: "Enter a valid IPv4 address (for example, 10.10.30.128).")
+                throw UserFacingError.invalidInput(field: "IPv4 Address", reason: "Enter a valid IPv4 address (for example, 10.0.1.1).")
             }
             guard IPAddressValidator.isValidIPv4(subnetMask) else {
                 throw UserFacingError.invalidInput(field: "Subnet Mask", reason: "Enter a valid subnet mask (for example, 255.255.255.0).")

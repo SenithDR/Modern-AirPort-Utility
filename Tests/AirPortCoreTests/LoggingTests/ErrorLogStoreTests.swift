@@ -74,7 +74,7 @@ struct ErrorLogStoreTests {
             await currentStore.recordError(
                 operation: "acp.burst.\(idx)",
                 deviceIdentifier: "dev-\(idx)",
-                error: .deviceUnreachable(host: "10.10.30.128"),
+                error: .deviceUnreachable(host: "10.0.1.1"),
                 diagnosticDetail: String(repeating: "x", count: 80)
             )
         }

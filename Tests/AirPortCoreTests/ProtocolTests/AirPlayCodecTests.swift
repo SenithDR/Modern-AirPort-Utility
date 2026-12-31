@@ -12,7 +12,7 @@ struct AirPlayCodecTests {
 
         let config = DefaultAirPlayService.decodeAirPlayConfig(from: props)
         #expect(config.isEnabled == true)
-        #expect(config.speakerName == "Sky Lounge")
+        #expect(config.speakerName == "Living Room")
         #expect(config.hasPassword == true)
         #expect(config.allowOverWAN == false)
         #expect(config.isHomeKitManaged == true)
@@ -50,7 +50,7 @@ struct AirPlayCodecTests {
             snapshotVersion: "v1",
             properties: [
                 ACPPropertyKey.airPlayEnabled: .bool(true),
-                ACPPropertyKey.airPlaySpeakerName: .string("Sky Lounge"),
+                ACPPropertyKey.airPlaySpeakerName: .string("Living Room"),
                 ACPPropertyKey.airPlayPassword: .string("oldpass")
             ]
         )

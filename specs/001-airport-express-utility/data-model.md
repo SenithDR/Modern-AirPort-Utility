@@ -12,7 +12,7 @@ Represents a discovered or manually addressed AirPort device.
 | Field | Type | Validation / Notes |
 |-------|------|--------------------|
 | `id` | `String` | Stable identifier derived from MAC address (or host:port fallback before auth) |
-| `name` | `String` | 1–63 characters, UTF-8; display name (e.g., `Sky Lounge APE`) |
+| `name` | `String` | 1–63 characters, UTF-8; display name (e.g., `Living Room Base Station`) |
 | `modelIdentifier` | `String` | e.g., `AirPort10,115` |
 | `modelDisplayName` | `String` | e.g., `AirPort Express (2nd Generation, A1392)` |
 | `ipAddress` | `String` | Valid IPv4 or IPv6 address |

@@ -18,7 +18,7 @@ Every surface enforces a straightforward, uncluttered, strictly professional, ze
 **Language/Version**: Swift 6.4 (primary host toolchain verified: `arm64-apple-macosx27.2.0` on macOS 27.2.1; cross-platform Swift package targets for Linux and Windows in Phase 2)
 
 **Primary Dependencies**:
-- macOS Phase 1: Public Apple SDK frameworks only — `SwiftUI`, `Network`, `Security`, `CryptoKit`, `Foundation`
+- macOS Phase 1: Public Apple SDK frameworks only - `SwiftUI`, `Network`, `Security`, `CryptoKit`, `Foundation`
 - Phase 2 Web Server: Swift standard networking/TLS + embedded static HTML/CSS/JS frontend (no heavy frontend framework required)
 - Zero private Apple frameworks; zero proprietary third-party SDKs
 
@@ -47,7 +47,7 @@ Every surface enforces a straightforward, uncluttered, strictly professional, ze
 - Non-destructive read-only reference analysis (`AirPort Utility.app` must never be modified or committed)
 - Explicit user confirmation and impact warnings required before any hardware write, restart, factory reset, raw property edit, or firmware flash
 
-**Scale/Scope**: Home and small-office networks (1–20 AirPort base stations); primary verification device is AirPort Express 2nd Generation A1392 (`AirPort10,115`, firmware `7.8.1`, observed online at `Sky-Lounge-APE.local.` / AirPlay speaker `Sky Lounge`).
+**Scale/Scope**: Home and small-office networks (1–20 AirPort base stations); primary verification device is AirPort Express 2nd Generation A1392 (`AirPort10,115`, firmware `7.8.1`, observed online at `living-room.local.` / AirPlay speaker `Living Room`).
 
 ## Constitution Check
 
@@ -135,4 +135,4 @@ Scripts/
 
 ## Complexity Tracking
 
-> None — all Constitution Check gates pass without violations.
+> None - all Constitution Check gates pass without violations.

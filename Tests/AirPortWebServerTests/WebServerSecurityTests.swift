@@ -48,15 +48,15 @@ struct WebServerSecurityTests {
         // Trigger 3 failed attempts -> 4th must be 429
         let badBody = Data(#"{"password":"wrong"}"#.utf8)
         for _ in 0..<3 {
-            let res = await router.handle(WebHTTPRequest(method: "POST", path: "/api/auth/login", body: badBody, clientIP: "10.10.30.50"))
+            let res = await router.handle(WebHTTPRequest(method: "POST", path: "/api/auth/login", body: badBody, clientIP: "192.0.2.50"))
             #expect(res.statusCode == 401)
         }
-        let locked = await router.handle(WebHTTPRequest(method: "POST", path: "/api/auth/login", body: badBody, clientIP: "10.10.30.50"))
+        let locked = await router.handle(WebHTTPRequest(method: "POST", path: "/api/auth/login", body: badBody, clientIP: "192.0.2.50"))
         #expect(locked.statusCode == 429)
 
         // Valid login from another IP succeeds
         let okBody = Data(#"{"password":"secret-web-pw"}"#.utf8)
-        let loginRes = await router.handle(WebHTTPRequest(method: "POST", path: "/api/auth/login", body: okBody, clientIP: "10.10.30.51"))
+        let loginRes = await router.handle(WebHTTPRequest(method: "POST", path: "/api/auth/login", body: okBody, clientIP: "192.0.2.51"))
         #expect(loginRes.statusCode == 200)
         let setCookie = loginRes.headers["Set-Cookie"] ?? ""
         #expect(setCookie.contains("HttpOnly"))

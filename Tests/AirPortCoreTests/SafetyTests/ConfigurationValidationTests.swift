@@ -44,7 +44,7 @@ struct ConfigurationValidationTests {
             deviceId: "a1392",
             snapshotVersion: "v1",
             properties: [
-                ACPPropertyKey.baseStationName: .string("Sky Lounge APE"),
+                ACPPropertyKey.baseStationName: .string("Living Room Base Station"),
                 ACPPropertyKey.wirelessMode: .uint32(WirelessNetworkMode.joinClient.rawValue),
                 ACPPropertyKey.routerMode: .uint32(RouterMode.dhcpAndNAT.rawValue)
             ],
@@ -52,7 +52,7 @@ struct ConfigurationValidationTests {
         )
 
         let proposed = CoreConfigurationSnapshot(
-            baseStation: BaseStationConfiguration(name: "Sky Lounge APE"),
+            baseStation: BaseStationConfiguration(name: "Living Room Base Station"),
             internet: InternetConfiguration(connectionMethod: .dhcp),
             wireless: WirelessConfiguration(networkMode: .off),
             network: NetworkConfiguration(routerMode: .bridgeMode)

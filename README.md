@@ -1,6 +1,6 @@
 # Tarmac
 
-A modern, native macOS application and cross-platform Web UI for discovering, inspecting, and configuring Apple AirPort base stations—with a primary focus on AirPort Express devices used as AirPlay 2 audio receivers (such as the 2nd-generation A1392).
+A modern, native macOS application and cross-platform Web UI for discovering, inspecting, and configuring Apple AirPort base stations, with a primary focus on AirPort Express devices used as AirPlay 2 audio receivers (such as the 2nd-generation A1392).
 
 ## Overview
 
