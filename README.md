@@ -25,6 +25,24 @@ Tarmac is an open-source, clean-room replacement for Apple's AirPort Utility. It
 - **macOS App**: macOS 26 or later on Apple Silicon (`arm64`), Swift 6.0+ / Xcode 27+.
 - **Web UI / CLI**: macOS, Linux, or Windows with Swift 6.0+ installed.
 
+### Download Prebuilt Release (macOS Apple Silicon)
+
+A prebuilt Apple Silicon (`arm64`) alpha pre-release is available on the GitHub Releases page:
+
+- **Latest Alpha**: [Tarmac v1.0.0-alpha](https://github.com/SenithDR/Modern-AirPort-Utility/releases/tag/v1.0.0-alpha) (Pre-release)
+
+This is an early alpha build intended for testing and feedback. Export a configuration backup before applying changes to a base station.
+
+1. Download `Tarmac-1.0.0-alpha-macos-arm64.zip` (and optionally verify it with `Tarmac-1.0.0-alpha-macos-arm64.zip.sha256`).
+2. Unzip the archive and move `Tarmac.app` to `/Applications`.
+3. Because this alpha build is ad-hoc signed, remove the quarantine attribute once before opening:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Tarmac.app
+```
+
+4. Launch Tarmac and allow Local Network access when prompted by macOS.
+
 ### Build and Run on macOS
 
 1. Clone the repository:
