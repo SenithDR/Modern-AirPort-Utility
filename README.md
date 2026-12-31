@@ -32,7 +32,7 @@ All development follows the project constitution in [`.specify/memory/constituti
 
 ### Current Status
 
-Specification complete and validated. Ready for technical planning (`/speckit-plan`).
+Specification complete and validated.
 
 ## Interoperability References
 
