@@ -71,14 +71,14 @@ description: "Task list for AirPort Express & AirPort Utility Replacement"
 
 ### Implementation for User Story 1
 
-- [ ] T015 [P] [US1] Create `AirPortBaseStation` (`name` 1-63 chars, normalized MAC `XX:XX:XX:XX:XX:XX`, `ConnectionPath`, `HealthStatus`), `DeviceCapabilityProfile`, `DeviceWarning`, and `ConnectedClient` models in `Sources/AirPortCore/Models/BaseStationModels.swift`
-- [ ] T016 [P] [US1] Implement `DiscoveryService` protocol and macOS `NetworkDiscoveryProvider` (`NWBrowser` for `_airport._tcp`, `_airplay._tcp`, `_raop._tcp`, plus direct IP "Configure Other" TCP 5009 resolution) in `Sources/AirPortCore/Discovery/NetworkDiscoveryProvider.swift`
-- [ ] T017 [US1] Implement read-only device inspection and client/warning extraction service in `Sources/AirPortCore/Services/InspectionService.swift`
-- [ ] T018 [US1] Create native macOS Liquid Glass app entry point (`NavigationSplitView`, `GlassEffectContainer`, `.glassEffect(.regular.interactive())`, SF Symbols only, zero emojis) in `Sources/AirPortExpressApp/App/AirPortExpressApp.swift`
-- [ ] T019 [US1] Implement observable `AppViewModel` managing live discovery stream, read-only sessions, and friendly error state in `Sources/AirPortExpressApp/ViewModels/AppViewModel.swift`
-- [ ] T020 [P] [US1] Build device inventory sidebar and network topology overview view in `Sources/AirPortExpressApp/Views/Topology/TopologyView.swift`
-- [ ] T021 [P] [US1] Build read-only device summary, active warnings, and connected clients view in `Sources/AirPortExpressApp/Views/Topology/DeviceSummaryView.swift`
-- [ ] T022 [P] [US1] Build "Configure Other" direct IP connection sheet (IP/hostname, password, opt-in "Remember in Keychain" defaulting to unchecked) in `Sources/AirPortExpressApp/Views/Topology/ConfigureOtherSheet.swift`
+- [X] T015 [P] [US1] Create `AirPortBaseStation` (`name` 1-63 chars, normalized MAC `XX:XX:XX:XX:XX:XX`, `ConnectionPath`, `HealthStatus`), `DeviceCapabilityProfile`, `DeviceWarning`, and `ConnectedClient` models in `Sources/AirPortCore/Models/BaseStationModels.swift`
+- [X] T016 [P] [US1] Implement `DiscoveryService` protocol and macOS `NetworkDiscoveryProvider` (`NWBrowser` for `_airport._tcp`, `_airplay._tcp`, `_raop._tcp`, plus direct IP "Configure Other" TCP 5009 resolution) in `Sources/AirPortCore/Discovery/NetworkDiscoveryProvider.swift`
+- [X] T017 [US1] Implement read-only device inspection and client/warning extraction service in `Sources/AirPortCore/Services/InspectionService.swift`
+- [X] T018 [US1] Create native macOS Liquid Glass app entry point (`NavigationSplitView`, `GlassEffectContainer`, `.glassEffect(.regular.interactive())`, SF Symbols only, zero emojis) in `Sources/AirPortExpressApp/App/AirPortExpressApp.swift`
+- [X] T019 [US1] Implement observable `AppViewModel` managing live discovery stream, read-only sessions, and friendly error state in `Sources/AirPortExpressApp/ViewModels/AppViewModel.swift`
+- [X] T020 [P] [US1] Build device inventory sidebar and network topology overview view in `Sources/AirPortExpressApp/Views/Topology/TopologyView.swift`
+- [X] T021 [P] [US1] Build read-only device summary, active warnings, and connected clients view in `Sources/AirPortExpressApp/Views/Topology/DeviceSummaryView.swift`
+- [X] T022 [P] [US1] Build "Configure Other" direct IP connection sheet (IP/hostname, password, opt-in "Remember in Keychain" defaulting to unchecked) in `Sources/AirPortExpressApp/Views/Topology/ConfigureOtherSheet.swift`
 
 **Checkpoint**: User Story 1 is independently functional as a read-only discovery and inspection MVP
 
@@ -92,12 +92,12 @@ description: "Task list for AirPort Express & AirPort Utility Replacement"
 
 ### Implementation for User Story 2
 
-- [ ] T023 [P] [US2] Create `AirPlayConfiguration` (`speakerName` 1-63 chars non-empty when enabled, write-only `SecretValue`, `clearPassword` flag, `allowOverWAN`, `isHomeKitManaged`) and `AirPlayEndpointDiagnostics` models in `Sources/AirPortCore/Models/AirPlayModels.swift`
-- [ ] T024 [US2] Implement `AirPlayService` mapping ACP AirPlay properties and HomeKit-managed AirPlay 2 state detection in `Sources/AirPortCore/Services/AirPlayService.swift`
-- [ ] T025 [P] [US2] Write unit tests for AirPlay ACP property encoding/decoding and HomeKit-managed detection in `Tests/AirPortCoreTests/ProtocolTests/AirPlayCodecTests.swift`
-- [ ] T026 [P] [US2] Build reusable Liquid Glass `ConfirmationSheet` displaying field-level diffs, impact warnings, and explicit confirmation button in `Sources/AirPortExpressApp/Views/Components/ConfirmationSheet.swift`
-- [ ] T027 [US2] Build straightforward AirPlay & AirPlay 2 settings view (enable toggle, speaker name, password set/verify/clear, AirPlay over WAN, HomeKit management notice) in `Sources/AirPortExpressApp/Views/AirPlay/AirPlaySettingsView.swift`
-- [ ] T028 [US2] Wire AirPlay view into `AppViewModel` with read-only load, staged diff preview, confirmed write, and verified re-read in `Sources/AirPortExpressApp/ViewModels/AppViewModel.swift`
+- [X] T023 [P] [US2] Create `AirPlayConfiguration` (`speakerName` 1-63 chars non-empty when enabled, write-only `SecretValue`, `clearPassword` flag, `allowOverWAN`, `isHomeKitManaged`) and `AirPlayEndpointDiagnostics` models in `Sources/AirPortCore/Models/AirPlayModels.swift`
+- [X] T024 [US2] Implement `AirPlayService` mapping ACP AirPlay properties and HomeKit-managed AirPlay 2 state detection in `Sources/AirPortCore/Services/AirPlayService.swift`
+- [X] T025 [P] [US2] Write unit tests for AirPlay ACP property encoding/decoding and HomeKit-managed detection in `Tests/AirPortCoreTests/ProtocolTests/AirPlayCodecTests.swift`
+- [X] T026 [P] [US2] Build reusable Liquid Glass `ConfirmationSheet` displaying field-level diffs, impact warnings, and explicit confirmation button in `Sources/AirPortExpressApp/Views/Components/ConfirmationSheet.swift`
+- [X] T027 [US2] Build straightforward AirPlay & AirPlay 2 settings view (enable toggle, speaker name, password set/verify/clear, AirPlay over WAN, HomeKit management notice) in `Sources/AirPortExpressApp/Views/AirPlay/AirPlaySettingsView.swift`
+- [X] T028 [US2] Wire AirPlay view into `AppViewModel` with read-only load, staged diff preview, confirmed write, and verified re-read in `Sources/AirPortExpressApp/ViewModels/AppViewModel.swift`
 
 **Checkpoint**: User Stories 1 and 2 deliver the core AirPort Express A1392 AirPlay 2 management workflow
 
