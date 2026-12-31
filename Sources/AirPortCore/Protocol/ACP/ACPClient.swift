@@ -172,7 +172,220 @@ public final class TCPACPClient: ACPClient, @unchecked Sendable {
         for el in elements where (el.flags & 1) == 0 {
             props[el.name] = ACPPropertyValue.fromWireBytes(el.data, forKey: el.name)
         }
-        return props
+        return Self.normalize7xProperties(props)
+    }
+
+    /// Normalizes AirPort 7.x direct wire properties and decoded `Prof` (CFB0) fields
+    /// into canonical `ACPPropertyKey` entries consumed by configuration services.
+    public static func normalize7xProperties(_ raw: [String: ACPPropertyValue]) -> [String: ACPPropertyValue] {
+        var out = raw
+
+        if case let .data(profData) = raw[ACPPropertyKey.profileBlob],
+           let decoded = try? CFB0Decoder.decode(profData),
+           let rootDict = decoded.dictionaryValue,
+           let restore = rootDict["restoreProfile"]?.dictionaryValue {
+            if out[ACPPropertyKey.airPlayEnabled] == nil,
+               let enabled = restore["auRR"]?.boolValue {
+                out[ACPPropertyKey.airPlayEnabled] = .bool(enabled)
+            }
+            if out[ACPPropertyKey.airPlaySpeakerName] == nil,
+               let speaker = restore["auNN"]?.stringValue, !speaker.isEmpty {
+                out[ACPPropertyKey.airPlaySpeakerName] = .string(speaker)
+            }
+            if out[ACPPropertyKey.airPlayPassword] == nil,
+               let pw = restore["auNP"]?.stringValue {
+                out[ACPPropertyKey.airPlayPassword] = .string(pw)
+            }
+            if out[ACPPropertyKey.airPlayOverWAN] == nil,
+               let overWAN = restore["aWan"]?.boolValue {
+                out[ACPPropertyKey.airPlayOverWAN] = .bool(overWAN)
+            }
+            if out[ACPPropertyKey.homeKitManaged] == nil,
+               let hk = restore["auHE"]?.boolValue {
+                out[ACPPropertyKey.homeKitManaged] = .bool(hk)
+            }
+            if out[ACPPropertyKey.allowSetupOverWAN] == nil,
+               let wanSetup = restore["raWB"]?.boolValue {
+                out[ACPPropertyKey.allowSetupOverWAN] = .bool(wanSetup)
+            }
+            if out[ACPPropertyKey.ntpServer] == nil,
+               let ntp = restore["ntSV"]?.stringValue, !ntp.isEmpty {
+                out[ACPPropertyKey.ntpServer] = .string(ntp)
+            }
+            if out[ACPPropertyKey.routerMode] == nil {
+                if let bsRM = restore["bsRM"]?.uintValue {
+                    switch bsRM {
+                    case 0: out[ACPPropertyKey.routerMode] = .uint32(RouterMode.dhcpAndNAT.rawValue)
+                    case 1: out[ACPPropertyKey.routerMode] = .uint32(RouterMode.dhcpOnly.rawValue)
+                    case 3: out[ACPPropertyKey.routerMode] = .uint32(RouterMode.bridgeMode.rawValue)
+                    default: break
+                    }
+                } else if let raTr = restore["raTr"]?.uintValue {
+                    if raTr == 0 {
+                        out[ACPPropertyKey.routerMode] = .uint32(RouterMode.dhcpAndNAT.rawValue)
+                    } else if raTr == 0xFFFF_FFFF {
+                        out[ACPPropertyKey.routerMode] = .uint32(RouterMode.bridgeMode.rawValue)
+                    }
+                }
+            }
+
+            if let wifi = restore["WiFi"]?.dictionaryValue,
+               let radios = wifi["radios"]?.arrayValue,
+               let primary = radios.first?.dictionaryValue {
+                if out[ACPPropertyKey.wirelessMode] == nil,
+                   let raSt = primary["raSt"]?.uintValue {
+                    switch raSt {
+                    case 3: out[ACPPropertyKey.wirelessMode] = .uint32(WirelessNetworkMode.off.rawValue)
+                    case 0: out[ACPPropertyKey.wirelessMode] = .uint32(WirelessNetworkMode.create.rawValue)
+                    case 1: out[ACPPropertyKey.wirelessMode] = .uint32(WirelessNetworkMode.joinClient.rawValue)
+                    case 20: out[ACPPropertyKey.wirelessMode] = .uint32(WirelessNetworkMode.extend.rawValue)
+                    default: break
+                    }
+                }
+                if out[ACPPropertyKey.wirelessSSID] == nil,
+                   let ssid = primary["raNm"]?.stringValue {
+                    out[ACPPropertyKey.wirelessSSID] = .string(ssid)
+                }
+                if out[ACPPropertyKey.wirelessSecurity] == nil,
+                   let wm = primary["raWM"]?.uintValue {
+                    switch wm {
+                    case 1: out[ACPPropertyKey.wirelessSecurity] = .string(WirelessSecurityMode.none.rawValue)
+                    case 4, 5: out[ACPPropertyKey.wirelessSecurity] = .string(WirelessSecurityMode.wpaWpa2Personal.rawValue)
+                    case 7: out[ACPPropertyKey.wirelessSecurity] = .string(WirelessSecurityMode.wpa2Personal.rawValue)
+                    case 9, 10, 12: out[ACPPropertyKey.wirelessSecurity] = .string(WirelessSecurityMode.wpa2Enterprise.rawValue)
+                    default: break
+                    }
+                }
+                if out[ACPPropertyKey.wirelessChannel24] == nil,
+                   let ch = primary["raCh"]?.uintValue, ch > 0 && ch < 1000 {
+                    out[ACPPropertyKey.wirelessChannel24] = .uint32(UInt32(ch))
+                }
+                if out[ACPPropertyKey.wirelessHidden] == nil,
+                   let hidden = primary["raCl"]?.boolValue {
+                    out[ACPPropertyKey.wirelessHidden] = .bool(hidden)
+                }
+                if out[ACPPropertyKey.wirelessCountry] == nil,
+                   let cc = primary["iso_cc"]?.stringValue, !cc.isEmpty {
+                    out[ACPPropertyKey.wirelessCountry] = .string(cc)
+                }
+                if out[ACPPropertyKey.transmitPower] == nil,
+                   let tx = primary["raPo"]?.uintValue {
+                    out[ACPPropertyKey.transmitPower] = .uint32(UInt32(tx))
+                }
+                if out[ACPPropertyKey.multicastRate] == nil,
+                   let mc = primary["raMu"]?.uintValue {
+                    out[ACPPropertyKey.multicastRate] = .uint32(UInt32(mc))
+                }
+                if out[ACPPropertyKey.interferenceRobustness] == nil,
+                   let ro = primary["raRo"]?.boolValue {
+                    out[ACPPropertyKey.interferenceRobustness] = .bool(ro)
+                }
+                if let vaps = primary["vaps"]?.arrayValue,
+                   let guest = vaps.first?.dictionaryValue {
+                    if out[ACPPropertyKey.wirelessGuestEnabled] == nil,
+                       let en = guest["Enabled"]?.boolValue {
+                        out[ACPPropertyKey.wirelessGuestEnabled] = .bool(en)
+                    }
+                    if out[ACPPropertyKey.wirelessGuestSSID] == nil,
+                       let nm = guest["raNm"]?.stringValue, !nm.isEmpty {
+                        out[ACPPropertyKey.wirelessGuestSSID] = .string(nm)
+                    }
+                }
+                if radios.count > 1,
+                   let secondary = radios[1].dictionaryValue,
+                   out[ACPPropertyKey.wirelessChannel5] == nil,
+                   let ch5 = secondary["raCh"]?.uintValue, ch5 > 0 && ch5 < 1000 {
+                    out[ACPPropertyKey.wirelessChannel5] = .uint32(UInt32(ch5))
+                }
+            }
+        }
+
+        // Map flat 7.8.1 internet, network, and advanced tags.
+        if out[ACPPropertyKey.internetMode] == nil,
+           case let .uint32(waCV) = raw[ACPPropertyKey.wanConfigValue] {
+            switch waCV {
+            case 0x8300: out[ACPPropertyKey.internetMode] = .string(InternetConnectionMethod.dhcp.rawValue)
+            case 0x8400: out[ACPPropertyKey.internetMode] = .string(InternetConnectionMethod.staticIP.rawValue)
+            case 0x8900: out[ACPPropertyKey.internetMode] = .string(InternetConnectionMethod.pppoe.rawValue)
+            default: break
+            }
+        }
+        if out[ACPPropertyKey.ipv4Address] == nil,
+           case let .string(ip) = raw[ACPPropertyKey.wanIPv4Address], !ip.isEmpty, ip != "0.0.0.0" {
+            out[ACPPropertyKey.ipv4Address] = .string(ip)
+        }
+        if out[ACPPropertyKey.subnetMask] == nil,
+           case let .string(sm) = raw[ACPPropertyKey.wanSubnetMask], !sm.isEmpty {
+            out[ACPPropertyKey.subnetMask] = .string(sm)
+        }
+        if out[ACPPropertyKey.routerAddress] == nil,
+           case let .string(gw) = raw[ACPPropertyKey.wanRouterAddress], !gw.isEmpty, gw != "0.0.0.0" {
+            out[ACPPropertyKey.routerAddress] = .string(gw)
+        }
+        if out[ACPPropertyKey.dnsServers] == nil {
+            var dns: [String] = []
+            if case let .string(d1) = raw[ACPPropertyKey.wanDNS1], !d1.isEmpty, d1 != "0.0.0.0" { dns.append(d1) }
+            if case let .string(d2) = raw[ACPPropertyKey.wanDNS2], !d2.isEmpty, d2 != "0.0.0.0" { dns.append(d2) }
+            if !dns.isEmpty {
+                out[ACPPropertyKey.dnsServers] = .string(dns.joined(separator: ","))
+            }
+        }
+        if out[ACPPropertyKey.domainName] == nil,
+           case let .string(dn) = raw[ACPPropertyKey.wanDomainName], !dn.isEmpty {
+            out[ACPPropertyKey.domainName] = .string(dn)
+        }
+        if out[ACPPropertyKey.routerMode] == nil,
+           case let .uint32(bsRM) = raw[ACPPropertyKey.baseStationRouterMode] {
+            switch bsRM {
+            case 0: out[ACPPropertyKey.routerMode] = .uint32(RouterMode.dhcpAndNAT.rawValue)
+            case 1: out[ACPPropertyKey.routerMode] = .uint32(RouterMode.dhcpOnly.rawValue)
+            case 3: out[ACPPropertyKey.routerMode] = .uint32(RouterMode.bridgeMode.rawValue)
+            default: break
+            }
+        }
+        if out[ACPPropertyKey.dhcpStart] == nil,
+           case let .string(s) = raw[ACPPropertyKey.dhcpRangeBegin], !s.isEmpty {
+            out[ACPPropertyKey.dhcpStart] = .string(s)
+        }
+        if out[ACPPropertyKey.dhcpEnd] == nil,
+           case let .string(e) = raw[ACPPropertyKey.dhcpRangeEnd], !e.isEmpty {
+            out[ACPPropertyKey.dhcpEnd] = .string(e)
+        }
+        if out[ACPPropertyKey.dhcpLeaseMinutes] == nil,
+           case let .uint32(secs) = raw[ACPPropertyKey.dhcpLeaseSeconds], secs > 0 {
+            out[ACPPropertyKey.dhcpLeaseMinutes] = .uint32(max(secs / 60, 1))
+        }
+        if out[ACPPropertyKey.natPMPEnabled] == nil,
+           case let .bool(natOn) = raw[ACPPropertyKey.natFlags] {
+            out[ACPPropertyKey.natPMPEnabled] = .bool(natOn)
+        }
+        if case let .uint32(snAF) = raw[ACPPropertyKey.snmpAccessFlags] {
+            if out[ACPPropertyKey.snmpEnabled] == nil {
+                out[ACPPropertyKey.snmpEnabled] = .bool((snAF & 0x02) == 0)
+            }
+            if out[ACPPropertyKey.snmpOverWAN] == nil {
+                out[ACPPropertyKey.snmpOverWAN] = .bool((snAF & 0x01) == 0)
+            }
+        }
+        if out[ACPPropertyKey.syslogServer] == nil,
+           case let .string(sl) = raw[ACPPropertyKey.syslogClientIP], !sl.isEmpty, sl != "0.0.0.0" {
+            out[ACPPropertyKey.syslogServer] = .string(sl)
+            out[ACPPropertyKey.syslogEnabled] = .bool(true)
+        }
+        if out[ACPPropertyKey.allowSetupOverWAN] == nil,
+           let legacy = raw[ACPPropertyKey.legacyAllowSetupOverWAN] {
+            out[ACPPropertyKey.allowSetupOverWAN] = legacy
+        }
+        if out[ACPPropertyKey.ntpServer] == nil,
+           let legacy = raw[ACPPropertyKey.legacyNtpServer] {
+            out[ACPPropertyKey.ntpServer] = legacy
+        }
+        if out[ACPPropertyKey.statusLEDMode] == nil,
+           let legacy = raw[ACPPropertyKey.legacyStatusLEDMode] {
+            out[ACPPropertyKey.statusLEDMode] = legacy
+        }
+
+        return out
     }
 
     /// Writes ONE property per TCP connection to avoid NetBSD ACPd unaligned-word crashes on multi-element writes.
@@ -180,7 +393,7 @@ public final class TCPACPClient: ACPClient, @unchecked Sendable {
         try await safetyGuard.validateAndConsume(token: confirmationToken, forDevice: session.deviceId, action: .applyConfiguration)
         for key in updates.keys.sorted() {
             guard let value = updates[key] else { continue }
-            let wireElement = ACPWireElement(name: key, flags: 0, data: value.toWireBytes()).encode()
+            let wireElement = ACPWireElement(name: key, flags: 0, data: value.toWireBytes(forKey: key)).encode()
             let packet = ACPPacket(flags: 0, command: .setProperty, headerKey: session.headerKey, body: wireElement)
             let (errorCode, _) = try await sendACPStream(packet, to: session.host, port: session.port)
             if errorCode == ACPPacket.errWrongPassword {

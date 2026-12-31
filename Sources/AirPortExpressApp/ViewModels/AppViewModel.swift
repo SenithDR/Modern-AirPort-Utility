@@ -76,20 +76,28 @@ public final class AppViewModel {
     private let backupService: BackupService
     private let firmwareService: FirmwareService
     private let credentialStore: CredentialStore
+    private let knownDeviceStore: KnownDeviceStore
     public let errorLogStore: FileErrorLogStore
     private let logScheduler: LogCleanupScheduler
     private let backgroundMonitor: BackgroundMonitor
 
     private var discoveryTask: Task<Void, Never>?
+    private var autoConnectAttemptedIDs: Set<String> = []
+    private var isAutoConnecting: Bool = false
 
-    public init() {
+    public init(
+        discoveryService: DiscoveryService? = nil,
+        acpClient: ACPClient? = nil,
+        credentialStore: CredentialStore? = nil,
+        knownDeviceStore: KnownDeviceStore? = nil
+    ) {
         let logStore = FileErrorLogStore()
         let safety = DefaultSafetyGuard()
-        let client = TCPACPClient(safetyGuard: safety, errorLogStore: logStore)
+        let client = acpClient ?? TCPACPClient(safetyGuard: safety, errorLogStore: logStore)
         self.errorLogStore = logStore
         self.safetyGuard = safety
         self.acpClient = client
-        self.discoveryService = NetworkDiscoveryProvider()
+        self.discoveryService = discoveryService ?? NetworkDiscoveryProvider()
         self.inspectionService = DefaultInspectionService(acpClient: client)
         self.airPlayService = DefaultAirPlayService(acpClient: client, safetyGuard: safety)
         self.configService = DefaultConfigurationService(acpClient: client, safetyGuard: safety)
@@ -98,15 +106,102 @@ public final class AppViewModel {
         self.firmwareService = DefaultFirmwareService(safetyGuard: safety)
         self.logScheduler = LogCleanupScheduler(logStore: logStore, intervalSeconds: 3600)
         self.backgroundMonitor = BackgroundMonitor(isEnabled: false)
-        #if canImport(Security)
-        self.credentialStore = KeychainCredentialStore()
-        #else
-        self.credentialStore = InMemoryCredentialStore()
-        #endif
+        self.knownDeviceStore = knownDeviceStore ?? KnownDeviceStore()
+        if let credentialStore {
+            self.credentialStore = credentialStore
+        } else {
+            #if canImport(Security)
+            self.credentialStore = KeychainCredentialStore()
+            #else
+            self.credentialStore = InMemoryCredentialStore()
+            #endif
+        }
     }
 
     public var selectedDevice: AirPortBaseStation? {
         devices.first { $0.id == selectedDeviceID }
+    }
+
+    public func preferredHost(for station: AirPortBaseStation?) -> String {
+        guard let station else { return "" }
+        if let known = knownDeviceStore.host(forDeviceID: station.id), !known.isEmpty {
+            return known
+        }
+        if let mac = station.macAddress, let known = knownDeviceStore.host(forDeviceID: mac), !known.isEmpty {
+            return known
+        }
+        return station.ipAddress
+    }
+
+    public func savedPassword(for station: AirPortBaseStation?) -> SecretValue? {
+        guard let station else { return nil }
+        var candidates: [String] = [station.id]
+        if let mac = station.macAddress, !mac.isEmpty {
+            candidates.append(mac)
+        }
+        if let knownHost = knownDeviceStore.host(forDeviceID: station.id), !knownHost.isEmpty {
+            candidates.append(knownHost)
+            candidates.append("direct::\(knownHost)")
+        }
+        if !station.ipAddress.isEmpty {
+            candidates.append(station.ipAddress)
+            candidates.append("direct::\(station.ipAddress)")
+        }
+
+        for candidate in candidates {
+            if let secret = try? credentialStore.load(forDevice: candidate, kind: .baseStation) {
+                return secret
+            }
+        }
+        return nil
+    }
+
+    public func autoAuthenticateIfPossible(for station: AirPortBaseStation) async {
+        guard activeSession?.deviceId != station.id,
+              !autoConnectAttemptedIDs.contains(station.id),
+              !isLoading,
+              !isAutoConnecting else {
+            return
+        }
+        guard let secret = savedPassword(for: station) else {
+            return
+        }
+        autoConnectAttemptedIDs.insert(station.id)
+        isAutoConnecting = true
+        defer { isAutoConnecting = false }
+
+        let targetHost = preferredHost(for: station)
+        await connectDirect(host: targetHost, password: secret.unsafeRawValue, rememberInKeychain: true)
+
+        if activeSession == nil, targetHost != station.ipAddress, !station.ipAddress.isEmpty {
+            await connectDirect(host: station.ipAddress, password: secret.unsafeRawValue, rememberInKeychain: true)
+        }
+    }
+
+    private func attemptRememberedAutoConnectIfNeeded() async {
+        guard activeSession == nil, !isLoading, !isAutoConnecting else { return }
+        if let selected = selectedDevice {
+            await autoAuthenticateIfPossible(for: selected)
+            return
+        }
+        for deviceID in knownDeviceStore.rememberedDeviceIDs() {
+            guard !autoConnectAttemptedIDs.contains(deviceID),
+                  let host = knownDeviceStore.host(forDeviceID: deviceID),
+                  !host.isEmpty else {
+                continue
+            }
+            let secret = (try? credentialStore.load(forDevice: deviceID, kind: .baseStation))
+                ?? (try? credentialStore.load(forDevice: host, kind: .baseStation))
+                ?? (try? credentialStore.load(forDevice: "direct::\(host)", kind: .baseStation))
+            guard let secret else { continue }
+            autoConnectAttemptedIDs.insert(deviceID)
+            isAutoConnecting = true
+            defer { isAutoConnecting = false }
+            await connectDirect(host: host, password: secret.unsafeRawValue, rememberInKeychain: true)
+            if activeSession != nil {
+                return
+            }
+        }
     }
 
     public func startDiscovery() {
@@ -114,10 +209,16 @@ public final class AppViewModel {
         discoveryTask = Task { [weak self] in
             guard let self else { return }
             await self.logScheduler.start()
+            if self.devices.isEmpty {
+                await self.attemptRememberedAutoConnectIfNeeded()
+            }
             for await found in self.discoveryService.discoverBaseStations() {
                 self.devices = found
                 if self.selectedDeviceID == nil, let first = found.first {
                     self.selectedDeviceID = first.id
+                }
+                if let selected = self.selectedDevice, self.activeSession?.deviceId != selected.id {
+                    await self.autoAuthenticateIfPossible(for: selected)
                 }
                 let alerts = await self.backgroundMonitor.evaluate(stations: found)
                 if let firstAlert = alerts.first {
@@ -184,10 +285,6 @@ public final class AppViewModel {
             )
             activeSession = session
 
-            if rememberInKeychain {
-                try credentialStore.save(password: secret, forDevice: station.id, kind: .baseStation)
-            }
-
             let props = try await acpClient.readProperties(session: session)
             let name = { if case let .string(s) = props[ACPPropertyKey.baseStationName], !s.isEmpty { return s }; return station.name }()
             let fw = { if case let .string(s) = props[ACPPropertyKey.firmwareVersion], !s.isEmpty { return s }; return session.firmwareVersion }()
@@ -196,9 +293,9 @@ public final class AppViewModel {
             let path: ConnectionPath = {
                 if case let .uint32(mode) = props[ACPPropertyKey.wirelessMode] {
                     switch mode {
-                    case 0: return .ethernet
-                    case 2: return .wifiClient
-                    case 3: return .wifiExtend
+                    case WirelessNetworkMode.off.rawValue, WirelessNetworkMode.create.rawValue: return .ethernet
+                    case WirelessNetworkMode.joinClient.rawValue: return .wifiClient
+                    case WirelessNetworkMode.extend.rawValue: return .wifiExtend
                     default: return .unknown
                     }
                 }
@@ -218,6 +315,7 @@ public final class AppViewModel {
                 isHomeKitManaged: homeKit
             )
 
+            let finalDeviceID: String
             if let idx = devices.firstIndex(where: {
                 $0.id == refreshed.id ||
                 ($0.macAddress != nil && $0.macAddress == refreshed.macAddress) ||
@@ -239,6 +337,7 @@ public final class AppViewModel {
                 )
                 devices[idx] = merged
                 selectedDeviceID = merged.id
+                finalDeviceID = merged.id
                 activeSession = ACPSession(
                     deviceId: merged.id,
                     host: session.host,
@@ -252,16 +351,40 @@ public final class AppViewModel {
             } else {
                 devices.append(refreshed)
                 selectedDeviceID = refreshed.id
+                finalDeviceID = refreshed.id
+            }
+
+            let trimmedHost = host.trimmingCharacters(in: .whitespacesAndNewlines)
+            if rememberInKeychain {
+                try credentialStore.save(password: secret, forDevice: finalDeviceID, kind: .baseStation)
+                if let mac = session.macAddress, mac != finalDeviceID {
+                    try credentialStore.save(password: secret, forDevice: mac, kind: .baseStation)
+                }
+                if !trimmedHost.isEmpty && trimmedHost != finalDeviceID {
+                    try credentialStore.save(password: secret, forDevice: trimmedHost, kind: .baseStation)
+                }
+                knownDeviceStore.recordRememberedHost(trimmedHost, forDeviceID: finalDeviceID)
+            } else {
+                try? credentialStore.delete(forDevice: finalDeviceID, kind: .baseStation)
+                try? credentialStore.delete(forDevice: station.id, kind: .baseStation)
+                if let mac = session.macAddress {
+                    try? credentialStore.delete(forDevice: mac, kind: .baseStation)
+                }
+                if !trimmedHost.isEmpty {
+                    try? credentialStore.delete(forDevice: trimmedHost, kind: .baseStation)
+                }
+                knownDeviceStore.removeRememberedHost(forDeviceID: finalDeviceID)
             }
 
             activeSnapshot = DeviceConfigurationSnapshot(
-                deviceId: selectedDeviceID ?? refreshed.id,
+                deviceId: finalDeviceID,
                 snapshotVersion: UUID().uuidString,
                 properties: props,
                 connectionPathIsWireless: refreshed.connectionPath == .wifiClient || refreshed.connectionPath == .wifiExtend
             )
             airPlayConfig = DefaultAirPlayService.decodeAirPlayConfig(from: props)
             coreConfig = DefaultConfigurationService.decodeCoreConfig(from: props)
+            coreConfig.baseStation.rememberPasswordInOSStore = rememberInKeychain
             advancedConfig = DefaultAdvancedConfigurationService.decodeAdvancedConfig(from: props)
             connectedClients = []
             airPlayDiagnostics = try await discoveryService.inspectAirPlayDiagnostics(for: refreshed)

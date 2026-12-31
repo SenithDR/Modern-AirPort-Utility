@@ -78,9 +78,19 @@ struct MainContentView: View {
                 }
             }
         }
+        .onChange(of: viewModel.selectedDeviceID) { _, newID in
+            guard let newID, let station = viewModel.devices.first(where: { $0.id == newID }) else { return }
+            Task {
+                await viewModel.autoAuthenticateIfPossible(for: station)
+            }
+        }
         .sheet(isPresented: $viewModel.showingConfigureOther) {
+            let selected = viewModel.selectedDevice
+            let saved = viewModel.savedPassword(for: selected)?.unsafeRawValue ?? ""
             ConfigureOtherSheet(
-                initialHost: viewModel.selectedDevice?.ipAddress ?? "",
+                initialHost: viewModel.preferredHost(for: selected),
+                initialPassword: saved,
+                initialRememberInKeychain: true,
                 isLoading: viewModel.isLoading,
                 onConnect: { host, password, remember in
                     Task {

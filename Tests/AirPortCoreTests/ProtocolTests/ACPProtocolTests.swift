@@ -118,4 +118,93 @@ struct ACPProtocolTests {
         #expect(packages[0].sizeBytes == 6_098_300)
         #expect(packages[1].version == "7.6.9")
     }
+
+    @Test("Decodes and encodes 7.8.1 2-byte auRR, non-NUL strings, and 4-byte IPv4 addresses")
+    func airPort781WireEncoding() {
+        #expect(ACPPropertyValue.fromWireBytes(Data([0x00, 0x01]), forKey: ACPPropertyKey.airPlayEnabled) == .bool(true))
+        #expect(ACPPropertyValue.fromWireBytes(Data([0x00, 0x00]), forKey: ACPPropertyKey.airPlayEnabled) == .bool(false))
+        #expect(ACPPropertyValue.bool(true).toWireBytes(forKey: ACPPropertyKey.airPlayEnabled) == Data([0x00, 0x01]))
+        #expect(ACPPropertyValue.bool(false).toWireBytes(forKey: ACPPropertyKey.airPlayEnabled) == Data([0x00, 0x00]))
+
+        #expect(ACPPropertyValue.string("Living Room").toWireBytes(forKey: ACPPropertyKey.airPlaySpeakerName) == Data("Living Room".utf8))
+
+        let ipData = Data([10, 0, 1, 1])
+        #expect(ACPPropertyValue.fromWireBytes(ipData, forKey: ACPPropertyKey.wanIPv4Address) == .string("10.0.1.1"))
+        #expect(ACPPropertyValue.string("10.0.1.1").toWireBytes(forKey: ACPPropertyKey.wanIPv4Address) == ipData)
+    }
+
+    @Test("CFB0Decoder and normalize7xProperties decode sanitized Prof payload")
+    func cfb0ProfileNormalization() throws {
+        var cfb = Data("CFB0".utf8)
+        func appendString(_ s: String) {
+            cfb.append(0x70)
+            cfb.append(Data(s.utf8))
+            cfb.append(0x00)
+        }
+        cfb.append(0xD0) // root dict
+        appendString("restoreProfile")
+        cfb.append(0xD0) // restoreProfile dict
+        appendString("auRR"); cfb.append(contentsOf: [0x10, 0x01])
+        appendString("auNN"); appendString("Living Room")
+        appendString("raTr"); cfb.append(contentsOf: [0x12, 0xFF, 0xFF, 0xFF, 0xFF])
+        appendString("WiFi")
+        cfb.append(0xD0)
+        appendString("radios")
+        cfb.append(0xA0)
+        cfb.append(0xD0)
+        appendString("raSt"); cfb.append(contentsOf: [0x10, 0x03])
+        appendString("raNm"); appendString("ExampleWiFi")
+        appendString("raPo"); cfb.append(contentsOf: [0x10, 100])
+        cfb.append(0x00) // end radio[0]
+        cfb.append(0x00) // end radios
+        cfb.append(0x00) // end WiFi
+        cfb.append(0x00) // end restoreProfile
+        cfb.append(0x00) // end root
+        cfb.append(Data("END!".utf8))
+
+        let decoded = try CFB0Decoder.decode(cfb)
+        #expect(decoded.dictionaryValue?["restoreProfile"]?.dictionaryValue?["auNN"]?.stringValue == "Living Room")
+
+        let normalized = TCPACPClient.normalize7xProperties([
+            ACPPropertyKey.profileBlob: .data(cfb),
+            ACPPropertyKey.wanConfigValue: .uint32(0x8300),
+            ACPPropertyKey.wanIPv4Address: .string("10.0.1.5"),
+            ACPPropertyKey.dhcpLeaseSeconds: .uint32(86_400),
+            ACPPropertyKey.snmpAccessFlags: .uint32(0x01)
+        ])
+
+        let airPlay = DefaultAirPlayService.decodeAirPlayConfig(from: normalized)
+        #expect(airPlay.isEnabled == true)
+        #expect(airPlay.speakerName == "Living Room")
+
+        let core = DefaultConfigurationService.decodeCoreConfig(from: normalized)
+        #expect(core.internet.connectionMethod == .dhcp)
+        #expect(core.internet.ipv4Address == "10.0.1.5")
+        #expect(core.network.routerMode == .bridgeMode)
+        #expect(core.network.dhcpLeaseMinutes == 1440)
+        #expect(core.wireless.networkMode == .off)
+        #expect(core.wireless.ssid == "ExampleWiFi")
+
+        let adv = DefaultAdvancedConfigurationService.decodeAdvancedConfig(from: normalized)
+        #expect(adv.snmp.isEnabled == true)
+        #expect(adv.snmp.allowOverWAN == false)
+    }
+
+    @Test("KnownDeviceStore tracks non-sensitive remembered hosts by canonical device ID")
+    func knownDeviceStorePersistence() throws {
+        let suiteName = "com.tarmac.tests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = KnownDeviceStore(defaults: defaults)
+        store.recordRememberedHost("10.0.1.50", forDeviceID: "00:11:22:33:44:55")
+
+        #expect(store.isRemembered(deviceID: "00:11:22:33:44:55") == true)
+        #expect(store.host(forDeviceID: "00:11:22:33:44:55") == "10.0.1.50")
+        #expect(store.rememberedDeviceIDs() == ["00:11:22:33:44:55"])
+
+        store.removeRememberedHost(forDeviceID: "00:11:22:33:44:55")
+        #expect(store.isRemembered(deviceID: "00:11:22:33:44:55") == false)
+        #expect(store.host(forDeviceID: "00:11:22:33:44:55") == nil)
+    }
 }

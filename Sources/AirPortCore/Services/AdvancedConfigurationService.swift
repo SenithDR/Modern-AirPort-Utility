@@ -50,12 +50,18 @@ public final class DefaultAdvancedConfigurationService: AdvancedConfigurationSer
             case .bool: typeName = "Bool"
             case .data: typeName = "Data"
             }
+            let displayValue: String
+            if key == ACPPropertyKey.profileBlob, case let .data(d) = val {
+                displayValue = "CFB0 Profile (\(d.count) bytes)"
+            } else {
+                displayValue = val.displayString
+            }
             return RawPropertyEntry(
                 key: key,
                 typeName: typeName,
-                displayValue: val.displayString,
+                displayValue: displayValue,
                 isSensitive: sensitive,
-                isReadOnly: key == ACPPropertyKey.firmwareVersion || key == ACPPropertyKey.modelCode
+                isReadOnly: key == ACPPropertyKey.firmwareVersion || key == ACPPropertyKey.modelCode || key == ACPPropertyKey.profileBlob
             )
         }
 

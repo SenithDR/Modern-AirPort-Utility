@@ -10,10 +10,14 @@ public enum ACPPropertyKey {
     public static let wanMAC = "waMA"
     public static let uptime = "syUT"
     public static let reboot = "acRB"
-    public static let allowSetupOverWAN = "syWA"
-    public static let timeZone = "syTZ"
-    public static let ntpServer = "syNT"
+    public static let allowSetupOverWAN = "raWB"
+    public static let legacyAllowSetupOverWAN = "syWA"
+    public static let timeZone = "timz"
+    public static let legacyTimeZone = "syTZ"
+    public static let ntpServer = "ntSV"
+    public static let legacyNtpServer = "syNT"
     public static let diagnosticsEnabled = "syDG"
+    public static let profileBlob = "Prof"
 
     // AirPlay / AirPlay 2
     public static let airPlayEnabled = "auRR"
@@ -35,7 +39,7 @@ public enum ACPPropertyKey {
     public static let wirelessChannel5 = "wiC5"
     public static let wirelessHidden = "wiHd"
 
-    // Internet & Network
+    // Internet & Network (canonical internal + 7.8.1 wire keys)
     public static let internetMode = "inMd"
     public static let ipv4Address = "inIP"
     public static let subnetMask = "inSM"
@@ -50,6 +54,21 @@ public enum ACPPropertyKey {
     public static let natPMPEnabled = "ntNP"
     public static let igmpSnoopingEnabled = "ntIG"
 
+    // 7.8.1 direct wire keys
+    public static let wanConfigValue = "waCV"
+    public static let wanIPv4Address = "waIP"
+    public static let wanSubnetMask = "waSM"
+    public static let wanRouterAddress = "waRA"
+    public static let wanDNS1 = "waD1"
+    public static let wanDNS2 = "waD2"
+    public static let wanDomainName = "waDN"
+    public static let lanIPv4Address = "laIP"
+    public static let baseStationRouterMode = "bsRM"
+    public static let dhcpRangeBegin = "dhBg"
+    public static let dhcpRangeEnd = "dhEn"
+    public static let dhcpLeaseSeconds = "dhLe"
+    public static let natFlags = "naFl"
+
     // Auxiliary hardware
     public static let printerSharingEnabled = "prEn"
     public static let printerName = "prNm"
@@ -58,17 +77,29 @@ public enum ACPPropertyKey {
 
     // Advanced Options (beyond modern AirPort Utility)
     public static let snmpEnabled = "snEn"
+    public static let snmpAccessFlags = "snAF"
     public static let snmpCommunity = "syPR"
     public static let snmpOverWAN = "snWA"
     public static let syslogEnabled = "lgEn"
     public static let syslogServer = "lgSv"
+    public static let syslogClientIP = "slCl"
+    public static let syslogLevel = "slvl"
     public static let syslogPort = "lgPt"
-    public static let statusLEDMode = "leMd"
+    public static let statusLEDMode = "LEDc"
+    public static let legacyStatusLEDMode = "leMd"
     public static let transmitPower = "txPw"
     public static let multicastRate = "mcRt"
     public static let interferenceRobustness = "irEn"
     public static let ethernetSpeedDuplex = "etSD"
     public static let staticRoutes = "stRt"
+
+    /// 4-byte packed IPv4 wire tags on AirPort 7.x firmware.
+    public static let ipv4WireKeys: Set<String> = [
+        wanIPv4Address, wanSubnetMask, wanRouterAddress,
+        wanDNS1, wanDNS2,
+        dhcpRangeBegin, dhcpRangeEnd,
+        lanIPv4Address, syslogClientIP
+    ]
 
     /// Keys that hold secrets and MUST always be masked in diffs, inspectors, and logs.
     public static let sensitiveKeys: Set<String> = [
@@ -80,10 +111,13 @@ public enum ACPPropertyKey {
 
     /// Standard read-only property list queried during AirPort Express inspection.
     public static let standardReadKeys: [String] = [
-        baseStationName, modelCode, firmwareVersion, wanMAC, uptime,
-        airPlayEnabled, airPlaySpeakerName, airPlayPassword, airPlayOverWAN,
-        wirelessMode, wirelessSSID, routerMode,
-        snmpCommunity, syslogServer
+        baseStationName, modelCode, firmwareVersion, wanMAC, uptime, statusLEDMode,
+        airPlayEnabled, airPlaySpeakerName, airPlayPassword, airPlayOverWAN, homeKitManaged,
+        allowSetupOverWAN, ntpServer,
+        wanConfigValue, wanIPv4Address, wanSubnetMask, wanRouterAddress, wanDNS1, wanDNS2, wanDomainName,
+        baseStationRouterMode, dhcpRangeBegin, dhcpRangeEnd, dhcpLeaseSeconds, natFlags,
+        snmpAccessFlags, snmpCommunity, syslogClientIP, syslogLevel,
+        profileBlob
     ]
 }
 
@@ -116,11 +150,23 @@ public enum ACPPropertyValue: Sendable, Equatable {
 
     /// Encodes a property value into raw ACP wire bytes for `setprop`.
     public func toWireBytes() -> Data {
+        toWireBytes(forKey: "")
+    }
+
+    /// Encodes a property value using key-specific AirPort 7.x wire formats.
+    public func toWireBytes(forKey key: String) -> Data {
         switch self {
         case .string(let s):
-            var d = Data(s.utf8)
-            d.append(0)
-            return d
+            if ACPPropertyKey.ipv4WireKeys.contains(key) {
+                let parts = s.split(separator: ".", omittingEmptySubsequences: false)
+                if parts.count == 4 {
+                    let octets = parts.compactMap { UInt8($0) }
+                    if octets.count == 4 {
+                        return Data(octets)
+                    }
+                }
+            }
+            return Data(s.utf8)
         case .int32(let i):
             var be = i.bigEndian
             return withUnsafeBytes(of: &be) { Data($0) }
@@ -128,8 +174,14 @@ public enum ACPPropertyValue: Sendable, Equatable {
             var be = u.bigEndian
             return withUnsafeBytes(of: &be) { Data($0) }
         case .bool(let b):
-            var be = UInt32(b ? 1 : 0).bigEndian
-            return withUnsafeBytes(of: &be) { Data($0) }
+            if key == ACPPropertyKey.airPlayEnabled {
+                return Data([0x00, b ? 0x01 : 0x00])
+            }
+            if key == ACPPropertyKey.natFlags || key == ACPPropertyKey.natPMPEnabled {
+                var be = UInt32(b ? 1 : 0).bigEndian
+                return withUnsafeBytes(of: &be) { Data($0) }
+            }
+            return Data([b ? 0x01 : 0x00])
         case .data(let d):
             return d
         }
@@ -137,45 +189,64 @@ public enum ACPPropertyValue: Sendable, Equatable {
 
     /// Decodes raw ACP wire bytes into a typed `ACPPropertyValue` based on the 4-char key.
     public static func fromWireBytes(_ data: Data, forKey key: String) -> ACPPropertyValue {
+        let bytes = Array(data)
+
+        if key == ACPPropertyKey.profileBlob {
+            return .data(Data(bytes))
+        }
+
+        if ACPPropertyKey.ipv4WireKeys.contains(key) && bytes.count == 4 {
+            let isPrintableASCII = bytes.allSatisfy { (0x20...0x7E).contains($0) }
+            if !isPrintableASCII || bytes.contains(where: { $0 == 0 }) {
+                return .string("\(bytes[0]).\(bytes[1]).\(bytes[2]).\(bytes[3])")
+            }
+        }
+
         switch key {
         case ACPPropertyKey.modelCode, ACPPropertyKey.uptime, ACPPropertyKey.wirelessMode,
-             ACPPropertyKey.routerMode, ACPPropertyKey.statusLEDMode, ACPPropertyKey.transmitPower,
-             ACPPropertyKey.syslogPort, ACPPropertyKey.multicastRate, ACPPropertyKey.dhcpLeaseMinutes:
-            if data.count >= 4 {
-                let u = (UInt32(data[0]) << 24) | (UInt32(data[1]) << 16) | (UInt32(data[2]) << 8) | UInt32(data[3])
+             ACPPropertyKey.routerMode, ACPPropertyKey.baseStationRouterMode,
+             ACPPropertyKey.statusLEDMode, ACPPropertyKey.legacyStatusLEDMode,
+             ACPPropertyKey.transmitPower, ACPPropertyKey.syslogPort, ACPPropertyKey.syslogLevel,
+             ACPPropertyKey.snmpAccessFlags, ACPPropertyKey.multicastRate,
+             ACPPropertyKey.dhcpLeaseMinutes, ACPPropertyKey.dhcpLeaseSeconds,
+             ACPPropertyKey.wanConfigValue:
+            if bytes.count >= 4 {
+                let u = (UInt32(bytes[0]) << 24) | (UInt32(bytes[1]) << 16) | (UInt32(bytes[2]) << 8) | UInt32(bytes[3])
                 return .uint32(u)
-            } else if data.count == 1 {
-                return .uint32(UInt32(data[0]))
+            } else if bytes.count == 2 {
+                let u = (UInt32(bytes[0]) << 8) | UInt32(bytes[1])
+                return .uint32(u)
+            } else if bytes.count == 1 {
+                return .uint32(UInt32(bytes[0]))
             }
-            return .data(data)
+            return .data(Data(bytes))
         case ACPPropertyKey.airPlayEnabled, ACPPropertyKey.airPlayOverWAN, ACPPropertyKey.homeKitManaged,
              ACPPropertyKey.snmpEnabled, ACPPropertyKey.snmpOverWAN, ACPPropertyKey.syslogEnabled,
-             ACPPropertyKey.allowSetupOverWAN, ACPPropertyKey.diagnosticsEnabled, ACPPropertyKey.wirelessHidden,
-             ACPPropertyKey.wirelessGuestEnabled, ACPPropertyKey.natPMPEnabled, ACPPropertyKey.igmpSnoopingEnabled,
-             ACPPropertyKey.interferenceRobustness, ACPPropertyKey.printerSharingEnabled, ACPPropertyKey.wpsEnabled,
+             ACPPropertyKey.allowSetupOverWAN, ACPPropertyKey.legacyAllowSetupOverWAN,
+             ACPPropertyKey.diagnosticsEnabled, ACPPropertyKey.wirelessHidden,
+             ACPPropertyKey.wirelessGuestEnabled, ACPPropertyKey.natPMPEnabled, ACPPropertyKey.natFlags,
+             ACPPropertyKey.igmpSnoopingEnabled, ACPPropertyKey.interferenceRobustness,
+             ACPPropertyKey.printerSharingEnabled, ACPPropertyKey.wpsEnabled,
              ACPPropertyKey.diskSharingEnabled:
-            if data.count == 1 {
-                return .bool(data[0] != 0)
-            } else if data.count >= 4 {
-                let u = (UInt32(data[0]) << 24) | (UInt32(data[1]) << 16) | (UInt32(data[2]) << 8) | UInt32(data[3])
-                return .bool(u != 0)
+            if bytes.count == 1 || bytes.count == 2 || bytes.count >= 4 {
+                return .bool(bytes.contains { $0 != 0 })
             }
             return .bool(false)
         case ACPPropertyKey.wanMAC:
-            if data.count == 6 {
-                let mac = data.map { String(format: "%02X", $0) }.joined(separator: ":")
+            if bytes.count == 6 {
+                let mac = bytes.map { String(format: "%02X", $0) }.joined(separator: ":")
                 return .string(mac)
             }
-            return .data(data)
+            return .data(Data(bytes))
         default:
-            var trimmed = data
+            var trimmed = bytes
             while trimmed.last == 0 {
                 trimmed.removeLast()
             }
-            if let str = String(data: trimmed, encoding: .utf8) {
+            if let str = String(bytes: trimmed, encoding: .utf8) {
                 return .string(str.trimmingCharacters(in: .newlines))
             }
-            return .data(data)
+            return .data(Data(bytes))
         }
     }
 }

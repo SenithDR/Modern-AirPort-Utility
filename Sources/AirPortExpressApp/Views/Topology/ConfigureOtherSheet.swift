@@ -2,8 +2,8 @@ import SwiftUI
 
 public struct ConfigureOtherSheet: View {
     @State private var host: String
-    @State private var password: String = ""
-    @State private var rememberInKeychain: Bool = false
+    @State private var password: String
+    @State private var rememberInKeychain: Bool
 
     public let isLoading: Bool
     public let onConnect: (String, String, Bool) -> Void
@@ -11,11 +11,15 @@ public struct ConfigureOtherSheet: View {
 
     public init(
         initialHost: String = "",
+        initialPassword: String = "",
+        initialRememberInKeychain: Bool = true,
         isLoading: Bool = false,
         onConnect: @escaping (String, String, Bool) -> Void,
         onCancel: @escaping () -> Void
     ) {
         self._host = State(initialValue: initialHost)
+        self._password = State(initialValue: initialPassword)
+        self._rememberInKeychain = State(initialValue: initialRememberInKeychain)
         self.isLoading = isLoading
         self.onConnect = onConnect
         self.onCancel = onCancel

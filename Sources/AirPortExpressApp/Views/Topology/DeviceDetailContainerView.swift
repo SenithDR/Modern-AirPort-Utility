@@ -50,6 +50,7 @@ public struct DeviceDetailContainerView: View {
                     },
                     onAuthenticateTapped: { viewModel.showingConfigureOther = true }
                 )
+                .id("\(station.id)-\(isAuthed)")
             case .baseStation:
                 BaseStationSettingsView(
                     config: $viewModel.coreConfig.baseStation,
