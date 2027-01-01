@@ -54,7 +54,22 @@ public final class AppViewModel {
     public var pendingChangeSet: PendingChangeSet?
     public var pendingActionKind: PendingActionKind?
     public var activeError: UserFacingError?
-    public var statusMessage: String?
+    public var statusMessage: String? {
+        didSet {
+            statusDismissTask?.cancel()
+            statusDismissTask = nil
+            guard let current = statusMessage, !current.isEmpty else { return }
+            statusDismissTask = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 6_000_000_000)
+                guard !Task.isCancelled else { return }
+                await MainActor.run {
+                    if self?.statusMessage == current {
+                        self?.statusMessage = nil
+                    }
+                }
+            }
+        }
+    }
     public var isLoading: Bool = false
     public var loadingMessage: String?
     public var showingConfigureOther: Bool = false
@@ -95,6 +110,7 @@ public final class AppViewModel {
     private let backgroundMonitor: BackgroundMonitor
 
     private var discoveryTask: Task<Void, Never>?
+    private var statusDismissTask: Task<Void, Never>?
     private var autoConnectAttemptedIDs: Set<String> = []
     private var isAutoConnecting: Bool = false
 

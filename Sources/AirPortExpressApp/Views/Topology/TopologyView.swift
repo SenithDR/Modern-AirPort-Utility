@@ -81,6 +81,7 @@ public struct TopologyView: View {
                             .font(.caption.weight(.medium))
                     }
                     .buttonStyle(.plain)
+                    .focusEffectDisabled()
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
                     .glassEffect(.regular.interactive(), in: .capsule)
@@ -92,6 +93,7 @@ public struct TopologyView: View {
                             .font(.caption)
                     }
                     .buttonStyle(.plain)
+                    .focusEffectDisabled()
                     .padding(6)
                     .glassEffect(.regular.interactive(), in: .circle)
                     .accessibilityLabel("Tarmac Settings")
@@ -101,6 +103,7 @@ public struct TopologyView: View {
                             .font(.caption)
                     }
                     .buttonStyle(.plain)
+                    .focusEffectDisabled()
                     .padding(6)
                     .glassEffect(.regular.interactive(), in: .circle)
                     .accessibilityLabel("Refresh device list")
@@ -170,6 +173,7 @@ public struct TopologyView: View {
             )
         }
         .buttonStyle(.plain)
+        .focusEffectDisabled()
         .modifier(GlassyCardModifier(enabled: glassyStyle))
     }
 

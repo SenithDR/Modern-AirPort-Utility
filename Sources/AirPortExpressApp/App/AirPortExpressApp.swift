@@ -98,6 +98,7 @@ struct MainContentView: View {
                                 .foregroundStyle(.secondary)
                         }
                         .buttonStyle(.plain)
+                        .focusEffectDisabled()
                         .accessibilityLabel("Dismiss status message")
                     }
                     .padding(.horizontal, 12)
@@ -105,6 +106,7 @@ struct MainContentView: View {
                     .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .padding(.horizontal, 18)
                     .padding(.top, 10)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
                 }
 
                 if let station = viewModel.selectedDevice {
@@ -117,6 +119,7 @@ struct MainContentView: View {
                     )
                 }
             }
+            .animation(.easeInOut(duration: 0.2), value: viewModel.statusMessage)
             .background(Color(nsColor: .windowBackgroundColor))
             .toolbar {
                 ToolbarItem(placement: .automatic) {
@@ -139,12 +142,14 @@ struct MainContentView: View {
                                     .contentShape(Capsule())
                             }
                             .buttonStyle(.plain)
+                            .focusEffectDisabled()
                             .help(tab.rawValue)
                             .accessibilityLabel(tab.rawValue)
                         }
                     }
                     .padding(3)
                     .glassEffect(.regular, in: .capsule)
+                    .padding(.trailing, 6)
                     .disabled(viewModel.selectedDevice == nil)
                 }
                 .sharedBackgroundVisibility(.hidden)

@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- **Button Focus Ring, Auto-Dismissing Status Banner & Toolbar Margin (`AirPortExpressApp`)**: Disabled persistent square focus rings on custom glass buttons, added smooth 6-second auto-dismissal for status notifications, and balanced trailing toolbar padding so top and right margins match evenly.
 - **Detail Pane Readability & Single Toolbar Border (`AirPortExpressApp`)**: Restored a solid window background on the main detail pane for high text contrast, tuned the behind-window sidebar vibrancy to `.sidebar` material with improved `Connected` badge contrast, and hid the redundant system toolbar background capsule behind the uniform Liquid Glass icon bar.
 - **Uniform Top Toolbar Icon Bar (`AirPortExpressApp`)**: Replaced the asymmetric segmented `Picker` in the top toolbar with a uniform custom Liquid Glass icon bar featuring equal-width buttons, symmetrical inner capsule padding on all sides, tooltips, and balanced trailing alignment.
 - **Local Firmware File Picker (`AirPortExpressApp`)**: Replaced SwiftUI `.fileImporter` with a native AppKit `NSOpenPanel` in `FirmwareMaintenanceView` supporting `.basebinary` and generic firmware image files reliably.
