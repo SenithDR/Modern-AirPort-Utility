@@ -73,7 +73,28 @@ public enum WebUIResources {
     </svg>
     """
 
-    public static let indexHTML = #"""
+    /// Returns the macOS host app's 180x180 PNG icon for iOS Home Screen / inline PWA embedding.
+    public static func appIcon180PNGData() -> Data? {
+        if let bundled = Bundle.main.url(forResource: "AppIcon-180", withExtension: "png"),
+           let data = try? Data(contentsOf: bundled), !data.isEmpty {
+            return data
+        }
+        return appIconPNGData()
+    }
+
+    public static func embeddedAppIconDataURI() -> String {
+        if let data = appIcon180PNGData() {
+            return "data:image/png;base64,\(data.base64EncodedString())"
+        }
+        return "/icon.svg"
+    }
+
+    public static var indexHTML: String {
+        let iconURI = embeddedAppIconDataURI()
+        return rawHTML.replacingOccurrences(of: "__TARMAC_ICON_URI__", with: iconURI)
+    }
+
+    private static let rawHTML = #"""
     <!DOCTYPE html>
     <html lang="en">
     <head>
@@ -87,8 +108,8 @@ public enum WebUIResources {
       <meta name="apple-mobile-web-app-status-bar-style" content="black">
       <meta name="apple-mobile-web-app-title" content="Tarmac">
       <link rel="manifest" href="/manifest.webmanifest">
-      <link rel="icon" type="image/png" href="/icon.png">
-      <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+      <link rel="icon" type="image/png" href="__TARMAC_ICON_URI__">
+      <link rel="apple-touch-icon" sizes="180x180" href="__TARMAC_ICON_URI__">
       <title>Tarmac</title>
       <style>
         :root {
@@ -220,6 +241,7 @@ public enum WebUIResources {
           border-right: 1px solid var(--border);
           padding-top: calc(env(safe-area-inset-top, 0px) + 6px);
           padding-left: env(safe-area-inset-left, 0px);
+          overflow: hidden;
           z-index: 40;
         }
 
@@ -307,11 +329,21 @@ public enum WebUIResources {
         .connected-tag { color: var(--accent); font-weight: 600; }
 
         .sidebar-footer {
-          padding: 12px 12px max(12px, env(safe-area-inset-bottom, 0px));
+          padding: 10px 12px max(12px, env(safe-area-inset-bottom, 0px));
           border-top: 1px solid var(--border);
           display: flex;
           align-items: center;
           gap: 8px;
+          width: 100%;
+          min-width: 0;
+        }
+        .sidebar-footer .btn-icon {
+          padding: 0;
+          width: var(--target-size);
+          height: var(--target-size);
+          min-inline-size: var(--target-size);
+          flex-shrink: 0;
+          border-radius: 50%;
         }
 
         /* Main Area */
@@ -519,13 +551,16 @@ public enum WebUIResources {
           flex-wrap: wrap;
         }
 
-        /* Toast Banner */
+        /* Toast Banner (centered over content pane) */
         .toast-layer {
           position: fixed;
           top: calc(env(safe-area-inset-top, 0px) + 114px);
-          left: 50%;
-          transform: translateX(-50%);
-          width: min(560px, calc(100% - 28px));
+          left: 280px;
+          right: 0;
+          margin: 0 auto;
+          width: auto;
+          max-width: 560px;
+          padding: 0 18px;
           z-index: 60;
           display: flex;
           flex-direction: column;
@@ -744,13 +779,17 @@ public enum WebUIResources {
           }
           .mobile-menu-btn { display: inline-flex; }
           .footer-bar { left: 0; }
-          .footer-summary-grid {
+          .toast-layer { left: 0; right: 0; padding: 0 14px; }
+          .footer-summary-wrap {
             display: grid !important;
             grid-template-columns: 1fr 1fr;
             width: 100%;
             gap: 8px;
           }
-          .footer-summary-grid .btn { width: 100%; padding: 0 10px; font-size: 12px; }
+          .footer-summary-wrap .footer-group {
+            display: contents;
+          }
+          .footer-summary-wrap .btn { width: 100%; padding: 0 10px; font-size: 12px; }
           .raw-edit-bar { grid-template-columns: 80px minmax(0, 1fr); }
           .raw-edit-bar button { grid-column: 1 / -1; width: 100%; }
         }
@@ -763,7 +802,7 @@ public enum WebUIResources {
       <section id="loginView" class="login-wrap">
         <div class="glass-panel login-card">
           <div class="brand-row">
-            <img src="/icon.png" alt="Tarmac app icon">
+            <img src="__TARMAC_ICON_URI__" alt="Tarmac app icon">
             <div>
               <h1>Tarmac</h1>
               <p class="field-hint">AirPort Express and AirPlay 2 Web Console</p>
@@ -788,7 +827,7 @@ public enum WebUIResources {
         <aside id="sidebar" class="sidebar" aria-label="AirPort Base Stations">
           <div class="sidebar-header">
             <div class="sidebar-title">
-              <img src="/icon.png" alt="" aria-hidden="true">
+              <img src="__TARMAC_ICON_URI__" alt="" aria-hidden="true">
               <span>Tarmac</span>
             </div>
             <button type="button" class="btn mobile-menu-btn" aria-label="Close sidebar" onclick="toggleDrawer(false)">Close</button>
@@ -798,9 +837,13 @@ public enum WebUIResources {
             <div id="sidebarDevices"></div>
           </div>
           <div class="sidebar-footer">
-            <button type="button" class="btn" style="flex:1;" onclick="openConnectDialog()">Configure Other</button>
-            <button type="button" class="btn" aria-label="Network Layout" onclick="selectTab('layout')">Map</button>
-            <button type="button" class="btn" aria-label="Refresh Devices" onclick="loadDevices(true)">Refresh</button>
+            <button type="button" class="btn" style="flex:1;min-inline-size:0;padding:0 12px;" onclick="openConnectDialog()">Configure Other</button>
+            <button type="button" class="btn btn-icon" aria-label="Network Layout" title="Network Layout" onclick="selectTab('layout')">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><path d="M12 8v4m0 0l-5.5 4.5M12 12l5.5 4.5"/></svg>
+            </button>
+            <button type="button" class="btn btn-icon" aria-label="Refresh Devices" title="Refresh" onclick="loadDevices(true)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+            </button>
           </div>
         </aside>
 
@@ -1180,11 +1223,15 @@ public enum WebUIResources {
             </div>`;
           footer.classList.remove("hidden");
           footer.innerHTML = `
-            <div class="footer-group footer-summary-grid" style="width:100%;justify-content:space-between;">
-              <button type="button" class="btn" ${!ds.isAuthenticated ? "disabled" : ""} onclick="exportBackup('baseconfig')">Export .baseconfig</button>
-              <button type="button" class="btn" ${!ds.isAuthenticated ? "disabled" : ""} onclick="exportBackup('apxconfig')">Export .apxconfig</button>
-              <button type="button" class="btn" ${!ds.isAuthenticated ? "disabled" : ""} onclick="askMaintenance('restart')">Restart Base Station</button>
-              <button type="button" class="btn danger" ${!ds.isAuthenticated ? "disabled" : ""} onclick="askMaintenance('restore-defaults')">Restore Defaults</button>
+            <div class="footer-summary-wrap" style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:10px;">
+              <div class="footer-group">
+                <button type="button" class="btn" ${!ds.isAuthenticated ? "disabled" : ""} onclick="exportBackup('baseconfig')">Export .baseconfig</button>
+                <button type="button" class="btn" ${!ds.isAuthenticated ? "disabled" : ""} onclick="exportBackup('apxconfig')">Export .apxconfig</button>
+              </div>
+              <div class="footer-group">
+                <button type="button" class="btn" ${!ds.isAuthenticated ? "disabled" : ""} onclick="askMaintenance('restart')">Restart Base Station</button>
+                <button type="button" class="btn danger" ${!ds.isAuthenticated ? "disabled" : ""} onclick="askMaintenance('restore-defaults')">Restore Defaults</button>
+              </div>
             </div>`;
         }
 

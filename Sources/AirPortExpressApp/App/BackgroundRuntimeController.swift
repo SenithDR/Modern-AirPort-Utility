@@ -155,8 +155,8 @@ public final class BackgroundRuntimeController: NSObject, NSApplicationDelegate 
         if statusItem == nil {
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
             if let button = item.button {
-                button.image = NSImage(systemSymbolName: "airplayaudio", accessibilityDescription: "Tarmac")
-                button.image?.isTemplate = true
+                button.image = Self.makeTarmacMenuBarIcon()
+                button.toolTip = "Tarmac"
             }
             statusItem = item
         }
@@ -204,6 +204,45 @@ public final class BackgroundRuntimeController: NSObject, NSApplicationDelegate 
             NSStatusBar.system.removeStatusItem(item)
             statusItem = nil
         }
+    }
+
+    /// Vector template silhouette matching the Tarmac app icon: AirPort Express base station with Wi-Fi arcs above.
+    private static func makeTarmacMenuBarIcon() -> NSImage {
+        let size = NSSize(width: 18, height: 18)
+        let image = NSImage(size: size, flipped: false) { _ in
+            NSColor.black.setFill()
+            NSColor.black.setStroke()
+
+            // Base station rounded body (bottom)
+            let bodyRect = NSRect(x: 2.0, y: 2.0, width: 14.0, height: 5.5)
+            let bodyPath = NSBezierPath(roundedRect: bodyRect, xRadius: 2.2, yRadius: 2.2)
+            bodyPath.fill()
+
+            // Punch out a tiny status LED indicator dot on the front face
+            NSGraphicsContext.current?.compositingOperation = .clear
+            let ledPath = NSBezierPath(ovalIn: NSRect(x: 8.15, y: 3.9, width: 1.7, height: 1.7))
+            ledPath.fill()
+            NSGraphicsContext.current?.compositingOperation = .sourceOver
+
+            // Inner Wi-Fi arc
+            let innerArc = NSBezierPath()
+            innerArc.lineWidth = 1.6
+            innerArc.lineCapStyle = .round
+            innerArc.appendArc(withCenter: NSPoint(x: 9.0, y: 8.6), radius: 3.4, startAngle: 42, endAngle: 138, clockwise: false)
+            innerArc.stroke()
+
+            // Outer Wi-Fi arc
+            let outerArc = NSBezierPath()
+            outerArc.lineWidth = 1.6
+            outerArc.lineCapStyle = .round
+            outerArc.appendArc(withCenter: NSPoint(x: 9.0, y: 8.6), radius: 6.8, startAngle: 42, endAngle: 138, clockwise: false)
+            outerArc.stroke()
+
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = "Tarmac"
+        return image
     }
 
     @objc private func menuOpenTarmac() {
