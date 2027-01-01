@@ -69,6 +69,7 @@ private enum PendingWebDraft: Sendable {
     case airPlay(AirPlayConfiguration, PendingChangeSet)
     case core(CoreConfigurationSnapshot, PendingChangeSet)
     case advanced(AdvancedConfiguration, PendingChangeSet)
+    case rawEdit(String, ACPPropertyValue, PendingChangeSet)
 }
 
 // MARK: - DTOs
@@ -302,6 +303,7 @@ public actor WebRequestRouter {
     private var sessions: [String: ACPSession] = [:]
     private var snapshots: [String: DeviceConfigurationSnapshot] = [:]
     private var pendingDrafts: [String: PendingWebDraft] = [:]
+    private var pendingFirmware: [String: (FirmwarePackage, FirmwareVerificationResult)] = [:]
 
     public init(
         authManager: WebAuthManager,
@@ -363,7 +365,20 @@ public actor WebRequestRouter {
                     headers: ["Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "no-cache"],
                     body: Data(WebUIResources.serviceWorkerJS.utf8)
                 )
-            case "/icon.svg", "/apple-touch-icon.png":
+            case "/icon.png", "/apple-touch-icon.png":
+                if let png = WebUIResources.appIconPNGData() {
+                    return WebHTTPResponse(
+                        statusCode: 200,
+                        headers: ["Content-Type": "image/png", "Cache-Control": "public, max-age=86400"],
+                        body: png
+                    )
+                }
+                return WebHTTPResponse(
+                    statusCode: 200,
+                    headers: ["Content-Type": "image/svg+xml; charset=utf-8", "Cache-Control": "public, max-age=86400"],
+                    body: Data(WebUIResources.iconSVG.utf8)
+                )
+            case "/icon.svg":
                 return WebHTTPResponse(
                     statusCode: 200,
                     headers: ["Content-Type": "image/svg+xml; charset=utf-8", "Cache-Control": "public, max-age=86400"],
@@ -433,6 +448,30 @@ public actor WebRequestRouter {
             let rawID = extractDeviceId(from: cleanPath, suffix: "/state")
             let deviceId = rawID.removingPercentEncoding ?? rawID
             return handleGetDeviceState(deviceId: deviceId)
+        }
+
+        if request.method == "POST" && cleanPath.hasPrefix("/api/devices/") && cleanPath.hasSuffix("/stage-raw") {
+            let rawID = extractDeviceId(from: cleanPath, suffix: "/stage-raw")
+            let deviceId = rawID.removingPercentEncoding ?? rawID
+            return await handleStageRaw(request, deviceId: deviceId)
+        }
+
+        if request.method == "POST" && cleanPath.hasPrefix("/api/devices/") && cleanPath.hasSuffix("/firmware/verify-catalog") {
+            let rawID = extractDeviceId(from: cleanPath, suffix: "/firmware/verify-catalog")
+            let deviceId = rawID.removingPercentEncoding ?? rawID
+            return await handleVerifyCatalogFirmware(request, deviceId: deviceId)
+        }
+
+        if request.method == "POST" && cleanPath.hasPrefix("/api/devices/") && cleanPath.hasSuffix("/firmware/verify-upload") {
+            let rawID = extractDeviceId(from: cleanPath, suffix: "/firmware/verify-upload")
+            let deviceId = rawID.removingPercentEncoding ?? rawID
+            return await handleVerifyUploadedFirmware(request, deviceId: deviceId)
+        }
+
+        if request.method == "POST" && cleanPath.hasPrefix("/api/devices/") && cleanPath.hasSuffix("/firmware/flash") {
+            let rawID = extractDeviceId(from: cleanPath, suffix: "/firmware/flash")
+            let deviceId = rawID.removingPercentEncoding ?? rawID
+            return await handleFlashFirmware(request, deviceId: deviceId)
         }
 
         if request.method == "POST" && cleanPath.hasPrefix("/api/devices/") && cleanPath.hasSuffix("/stage") {
@@ -779,6 +818,12 @@ public actor WebRequestRouter {
                         proposed: model,
                         confirmationToken: body.confirmationToken
                     )
+                case .rawEdit(let key, let value, _):
+                    try await acpClient.writeProperties(
+                        session: session,
+                        updates: [key: value],
+                        confirmationToken: body.confirmationToken
+                    )
                 }
 
                 // Refresh device snapshot after apply with brief retry for reload.
@@ -816,6 +861,148 @@ public actor WebRequestRouter {
             return .jsonError(statusCode: 400, error: err)
         } catch {
             return .jsonError(statusCode: 400, error: .invalidConfirmationToken())
+        }
+    }
+
+    private func handleStageRaw(_ request: WebHTTPRequest, deviceId: String) async -> WebHTTPResponse {
+        guard let snap = snapshots[deviceId], sessions[deviceId] != nil else {
+            return .jsonError(statusCode: 401, error: .invalidInput(field: "Session", reason: "Sign in to this base station before editing raw properties."))
+        }
+        struct RawEditBody: Decodable {
+            let key: String
+            let value: String
+        }
+        guard let body = try? JSONDecoder().decode(RawEditBody.self, from: request.body) else {
+            return .jsonError(statusCode: 400, error: .invalidInput(field: "Raw Property", reason: "Provide a 4-character key and value."))
+        }
+        let key = body.key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard key.count == 4 else {
+            return .jsonError(statusCode: 400, error: .invalidInput(field: "Property Key", reason: "ACP property keys must be exactly 4 characters."))
+        }
+        do {
+            let propValue = ACPPropertyValue.string(body.value)
+            let changeSet = try await advancedService.stageRawPropertyEdit(current: snap, key: key, value: propValue)
+            pendingDrafts[changeSet.confirmationToken] = .rawEdit(key, propValue, changeSet)
+            return .jsonOK(changeSet)
+        } catch let err as UserFacingError {
+            return .jsonError(statusCode: 400, error: err)
+        } catch {
+            return .jsonError(statusCode: 400, error: .unexpected(operation: "staging raw property edit"))
+        }
+    }
+
+    private func handleVerifyCatalogFirmware(_ request: WebHTTPRequest, deviceId: String) async -> WebHTTPResponse {
+        guard let station = devices.first(where: { $0.id == deviceId || $0.ipAddress == deviceId }) else {
+            return .jsonError(statusCode: 404, error: .deviceUnreachable(host: deviceId))
+        }
+        struct VerifyCatalogBody: Decodable {
+            let model: String?
+            let version: String
+        }
+        guard let body = try? JSONDecoder().decode(VerifyCatalogBody.self, from: request.body) else {
+            return .jsonError(statusCode: 400, error: .firmwareVerificationFailed(reason: "Specify a firmware version to verify."))
+        }
+        let targetModel = body.model ?? station.modelIdentifier
+        do {
+            let catalog = try await firmwareService.fetchCatalog(for: targetModel)
+            guard let entry = catalog.first(where: { $0.version == body.version }) else {
+                return .jsonError(statusCode: 404, error: .firmwareVerificationFailed(reason: "Firmware version \(body.version) was not found in Apple's catalog."))
+            }
+            let downloaded = try await firmwareService.download(package: entry)
+            let result = try await firmwareService.verify(package: downloaded, for: station)
+            if let token = result.confirmationToken, result.isModelCompatible && result.isIntegrityVerified {
+                pendingFirmware[token] = (downloaded, result)
+            }
+            struct VerifyResponse: Encodable {
+                let version: String
+                let isModelCompatible: Bool
+                let isIntegrityVerified: Bool
+                let sha256Digest: String
+                let verificationSummary: String
+                let confirmationToken: String?
+            }
+            return .jsonOK(VerifyResponse(
+                version: downloaded.version,
+                isModelCompatible: result.isModelCompatible,
+                isIntegrityVerified: result.isIntegrityVerified,
+                sha256Digest: result.sha256Digest,
+                verificationSummary: result.verificationSummary,
+                confirmationToken: result.confirmationToken
+            ))
+        } catch let err as UserFacingError {
+            return .jsonError(statusCode: 400, error: err)
+        } catch {
+            return .jsonError(statusCode: 500, error: .firmwareVerificationFailed(reason: "Unable to download and verify firmware \(body.version)."))
+        }
+    }
+
+    private func handleVerifyUploadedFirmware(_ request: WebHTTPRequest, deviceId: String) async -> WebHTTPResponse {
+        guard let station = devices.first(where: { $0.id == deviceId || $0.ipAddress == deviceId }) else {
+            return .jsonError(statusCode: 404, error: .deviceUnreachable(host: deviceId))
+        }
+        let filename = request.headers["X-Filename"] ?? request.headers["x-filename"] ?? "uploaded.basebinary"
+        let versionName = URL(fileURLWithPath: filename).deletingPathExtension().lastPathComponent
+        let digest = ACPCrypto.sha256Hex(request.body)
+        let package = FirmwarePackage(
+            source: .localFile(URL(fileURLWithPath: filename)),
+            targetModelIdentifier: station.modelIdentifier,
+            version: versionName,
+            sha256Digest: digest,
+            sizeBytes: Int64(request.body.count),
+            rawData: request.body
+        )
+        do {
+            let result = try await firmwareService.verify(package: package, for: station)
+            if let token = result.confirmationToken, result.isModelCompatible && result.isIntegrityVerified {
+                pendingFirmware[token] = (package, result)
+            }
+            struct VerifyResponse: Encodable {
+                let version: String
+                let isModelCompatible: Bool
+                let isIntegrityVerified: Bool
+                let sha256Digest: String
+                let verificationSummary: String
+                let confirmationToken: String?
+            }
+            return .jsonOK(VerifyResponse(
+                version: versionName,
+                isModelCompatible: result.isModelCompatible,
+                isIntegrityVerified: result.isIntegrityVerified,
+                sha256Digest: result.sha256Digest,
+                verificationSummary: result.verificationSummary,
+                confirmationToken: result.confirmationToken
+            ))
+        } catch let err as UserFacingError {
+            return .jsonError(statusCode: 400, error: err)
+        } catch {
+            return .jsonError(statusCode: 400, error: .firmwareVerificationFailed(reason: "Unable to verify the uploaded firmware file."))
+        }
+    }
+
+    private func handleFlashFirmware(_ request: WebHTTPRequest, deviceId: String) async -> WebHTTPResponse {
+        guard let session = sessions[deviceId] else {
+            return .jsonError(statusCode: 401, error: .invalidInput(field: "Session", reason: "Sign in to this base station before installing firmware."))
+        }
+        struct FlashBody: Decodable {
+            let confirmationToken: String
+        }
+        guard let body = try? JSONDecoder().decode(FlashBody.self, from: request.body),
+              let (package, verification) = pendingFirmware.removeValue(forKey: body.confirmationToken) else {
+            return .jsonError(statusCode: 400, error: .invalidConfirmationToken())
+        }
+        do {
+            try await firmwareService.flash(
+                session: session,
+                package: package,
+                verification: verification,
+                confirmationToken: body.confirmationToken,
+                progress: { _ in }
+            )
+            return .jsonOK(["status": "staged", "version": package.version])
+        } catch let err as UserFacingError {
+            return .jsonError(statusCode: 400, error: err)
+        } catch {
+            return .jsonError(statusCode: 500, error: .unexpected(operation: "installing verified firmware"))
         }
     }
 

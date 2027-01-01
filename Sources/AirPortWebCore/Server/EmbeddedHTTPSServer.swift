@@ -248,7 +248,7 @@ public actor EmbeddedHTTPSServer: EmbeddedWebServerControlling {
         clientIP: String,
         router: WebRequestRouter
     ) {
-        let maxRequestBytes = 524_288
+        let maxRequestBytes = 16 * 1024 * 1024
         connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { chunk, _, isComplete, error in
             var accumulated = buffer
             if let chunk, !chunk.isEmpty {

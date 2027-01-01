@@ -109,5 +109,24 @@ struct EmbeddedWebServerTests {
         let topoText = String(data: topoRes.body, encoding: .utf8) ?? ""
         #expect(topoText.contains("Studio Express"))
         #expect(topoText.contains("wiredEthernet"))
+
+        // Prevent iOS keyboard auto-zoom by keeping inputs at >= 16px.
+        #expect(html.contains("font-size: 16px;"))
+        // Verify /icon.png serves the macOS app icon.
+        let pngIconRes = await router.handle(WebHTTPRequest(method: "GET", path: "/icon.png"))
+        #expect(pngIconRes.statusCode == 200)
+
+        // Verify uploaded random file is strictly rejected by firmware verification.
+        let randomUpload = Data("%PDF-1.4\n".utf8) + Data(repeating: 0x42, count: 4096)
+        let badFwRes = await router.handle(WebHTTPRequest(
+            method: "POST",
+            path: "/api/devices/00:11:22:33:44:55/firmware/verify-upload",
+            headers: ["Cookie": cookiePair, "X-Filename": "random.pdf"],
+            body: randomUpload
+        ))
+        #expect(badFwRes.statusCode == 200)
+        let badFwText = String(data: badFwRes.body, encoding: .utf8) ?? ""
+        #expect(badFwText.contains("\"isModelCompatible\":false"))
+        #expect(badFwText.contains("\"isIntegrityVerified\":false"))
     }
 }

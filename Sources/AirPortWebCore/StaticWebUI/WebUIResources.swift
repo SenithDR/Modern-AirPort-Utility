@@ -3,6 +3,20 @@ import Foundation
 /// Self-contained, responsive, Liquid Glass PWA web console matching Tarmac macOS app parity.
 /// Strictly professional, zero-emoji, zero-external-dependencies.
 public enum WebUIResources {
+    /// Returns the macOS host app's PNG icon when bundled or available in the workspace.
+    public static func appIconPNGData() -> Data? {
+        if let bundled = Bundle.main.url(forResource: "AppIcon", withExtension: "png"),
+           let data = try? Data(contentsOf: bundled), !data.isEmpty {
+            return data
+        }
+        let repoFallback = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("Assets/AppIcon.png")
+        if let data = try? Data(contentsOf: repoFallback), !data.isEmpty {
+            return data
+        }
+        return nil
+    }
+
     public static let manifestJSON = """
     {
       "name": "Tarmac",
@@ -12,14 +26,19 @@ public enum WebUIResources {
       "scope": "/",
       "display": "standalone",
       "orientation": "any",
-      "background_color": "#0e1116",
-      "theme_color": "#0e1116",
+      "background_color": "#0d1117",
+      "theme_color": "#0d1117",
       "icons": [
+        {
+          "src": "/icon.png",
+          "sizes": "512x512",
+          "type": "image/png",
+          "purpose": "any maskable"
+        },
         {
           "src": "/icon.svg",
           "sizes": "any",
-          "type": "image/svg+xml",
-          "purpose": "any maskable"
+          "type": "image/svg+xml"
         }
       ]
     }
@@ -61,15 +80,15 @@ public enum WebUIResources {
       <meta charset="UTF-8">
       <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
       <meta name="color-scheme" content="light dark">
-      <meta name="theme-color" content="#f2f4f8" media="(prefers-color-scheme: light)">
+      <meta name="theme-color" content="#f1f4f9" media="(prefers-color-scheme: light)">
       <meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
       <meta name="apple-mobile-web-app-capable" content="yes">
       <meta name="mobile-web-app-capable" content="yes">
-      <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+      <meta name="apple-mobile-web-app-status-bar-style" content="black">
       <meta name="apple-mobile-web-app-title" content="Tarmac">
       <link rel="manifest" href="/manifest.webmanifest">
-      <link rel="icon" type="image/svg+xml" href="/icon.svg">
-      <link rel="apple-touch-icon" href="/icon.svg">
+      <link rel="icon" type="image/png" href="/icon.png">
+      <link rel="apple-touch-icon" href="/apple-touch-icon.png">
       <title>Tarmac</title>
       <style>
         :root {
@@ -83,21 +102,21 @@ public enum WebUIResources {
           --text-dark: #f0f4f8;
           --muted-light: #526071;
           --muted-dark: #94a3b8;
-          --surface-light: rgba(255, 255, 255, 0.72);
-          --surface-dark: rgba(22, 27, 34, 0.72);
+          --surface-light: rgba(255, 255, 255, 0.84);
+          --surface-dark: rgba(18, 23, 31, 0.90);
           --surface-solid-light: #ffffff;
           --surface-solid-dark: #161b22;
-          --card-light: rgba(255, 255, 255, 0.62);
-          --card-dark: rgba(30, 36, 46, 0.56);
-          --border-light: rgba(15, 23, 42, 0.11);
-          --border-dark: rgba(255, 255, 255, 0.13);
+          --card-light: rgba(255, 255, 255, 0.68);
+          --card-dark: rgba(28, 34, 44, 0.66);
+          --border-light: rgba(15, 23, 42, 0.12);
+          --border-dark: rgba(255, 255, 255, 0.14);
           --accent-light: #0a66ff;
           --accent-dark: #4b9cff;
           --green: #22c55e;
           --orange: #f59e0b;
           --red: #ef4444;
-          --shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
-          --target-size: 34px;
+          --shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+          --target-size: 36px;
 
           --bg: var(--bg-light);
           --text: var(--text-light);
@@ -123,7 +142,7 @@ public enum WebUIResources {
         }
 
         @media (pointer: coarse) {
-          :root { --target-size: 44px; }
+          :root { --target-size: 42px; }
         }
 
         * { box-sizing: border-box; }
@@ -136,7 +155,8 @@ public enum WebUIResources {
           background-attachment: fixed;
           color: var(--text);
           overflow-wrap: break-word;
-          scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+          -webkit-text-size-adjust: 100%;
+          scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
         }
 
         h1, h2, h3 { text-wrap: balance; margin: 0; }
@@ -176,9 +196,10 @@ public enum WebUIResources {
           gap: 12px;
         }
         .brand-row img {
-          width: 42px;
-          height: 42px;
-          border-radius: 10px;
+          width: 48px;
+          height: 48px;
+          border-radius: 12px;
+          object-fit: cover;
         }
 
         /* App Shell */
@@ -186,6 +207,7 @@ public enum WebUIResources {
           display: grid;
           grid-template-columns: 280px minmax(0, 1fr);
           min-height: 100dvh;
+          overflow-x: clip;
         }
 
         .sidebar {
@@ -194,31 +216,34 @@ public enum WebUIResources {
           height: 100dvh;
           display: flex;
           flex-direction: column;
-          background: var(--surface);
+          background: var(--surface-solid);
           border-right: 1px solid var(--border);
-          backdrop-filter: blur(28px) saturate(165%);
-          -webkit-backdrop-filter: blur(28px) saturate(165%);
-          padding-top: env(safe-area-inset-top, 0px);
+          padding-top: calc(env(safe-area-inset-top, 0px) + 6px);
           padding-left: env(safe-area-inset-left, 0px);
-          z-index: 30;
+          z-index: 40;
         }
 
         .sidebar-header {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          padding: 14px 14px 10px;
+          padding: 12px 14px;
           border-bottom: 1px solid var(--border);
         }
 
         .sidebar-title {
           display: flex;
           align-items: center;
-          gap: 9px;
+          gap: 10px;
           font-size: 16px;
           font-weight: 600;
         }
-        .sidebar-title img { width: 24px; height: 24px; border-radius: 6px; }
+        .sidebar-title img {
+          width: 28px;
+          height: 28px;
+          border-radius: 7px;
+          object-fit: cover;
+        }
 
         .sidebar-list {
           flex: 1;
@@ -241,7 +266,7 @@ public enum WebUIResources {
         .device-card {
           width: 100%;
           text-align: left;
-          padding: 10px 12px;
+          padding: 12px;
           border-radius: 14px;
           border: 1px solid var(--border);
           background: var(--card);
@@ -282,7 +307,7 @@ public enum WebUIResources {
         .connected-tag { color: var(--accent); font-weight: 600; }
 
         .sidebar-footer {
-          padding: 10px 12px max(10px, env(safe-area-inset-bottom, 0px));
+          padding: 12px 12px max(12px, env(safe-area-inset-bottom, 0px));
           border-top: 1px solid var(--border);
           display: flex;
           align-items: center;
@@ -294,7 +319,9 @@ public enum WebUIResources {
           display: flex;
           flex-direction: column;
           min-width: 0;
+          width: 100%;
           min-height: 100dvh;
+          overflow-x: clip;
         }
 
         .topbar {
@@ -302,35 +329,44 @@ public enum WebUIResources {
           top: 0;
           z-index: 20;
           display: flex;
+          flex-direction: column;
+          gap: 10px;
+          padding: calc(env(safe-area-inset-top, 0px) + 12px) max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px));
+          background: var(--surface-solid);
+          border-bottom: 1px solid var(--border);
+        }
+
+        .topbar-row {
+          display: flex;
           align-items: center;
           justify-content: space-between;
           gap: 10px;
-          flex-wrap: wrap;
-          padding: max(10px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 10px 16px;
-          background: var(--surface);
-          border-bottom: 1px solid var(--border);
-          backdrop-filter: blur(24px) saturate(160%);
-          -webkit-backdrop-filter: blur(24px) saturate(160%);
+          width: 100%;
         }
 
-        .topbar-left {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          min-inline-size: 0;
+        .topbar-title {
+          font-size: 15px;
+          font-weight: 600;
+          color: var(--text);
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
         }
 
         .tab-bar {
           display: flex;
           align-items: center;
           gap: 4px;
-          padding: 3px;
+          padding: 4px;
           border-radius: 999px;
           border: 1px solid var(--border);
           background: var(--card);
           overflow-x: auto;
-          max-width: 100%;
+          -webkit-overflow-scrolling: touch;
+          scrollbar-width: none;
+          width: 100%;
         }
+        .tab-bar::-webkit-scrollbar { display: none; }
 
         .tab-btn {
           border: none;
@@ -339,19 +375,20 @@ public enum WebUIResources {
           font-family: inherit;
           font-size: 13px;
           font-weight: 500;
-          padding: 0 12px;
-          min-block-size: var(--target-size);
+          padding: 0 14px;
+          min-block-size: calc(var(--target-size) - 4px);
           border-radius: 999px;
           cursor: pointer;
           white-space: nowrap;
+          flex: 0 0 auto;
           transition: background 140ms ease, color 140ms ease;
         }
         .tab-btn:hover { background: rgba(127, 127, 127, 0.14); color: var(--text); }
-        .tab-btn.active { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); font-weight: 600; }
+        .tab-btn.active { background: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--text); font-weight: 600; }
 
         .content-scroll {
           flex: 1;
-          padding: 20px max(18px, env(safe-area-inset-right, 0px)) 92px 18px;
+          padding: 18px max(16px, env(safe-area-inset-right, 0px)) calc(116px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
           max-width: 940px;
           width: 100%;
           margin: 0 auto;
@@ -373,7 +410,7 @@ public enum WebUIResources {
         .group-title {
           font-size: 12px;
           font-weight: 600;
-          letter-spacing: 0.02em;
+          letter-spacing: 0.03em;
           color: var(--muted);
           margin-bottom: 12px;
           text-transform: uppercase;
@@ -382,23 +419,24 @@ public enum WebUIResources {
         .field {
           display: flex;
           flex-direction: column;
-          gap: 5px;
+          gap: 6px;
           margin-bottom: 12px;
         }
         .field:last-child { margin-bottom: 0; }
         .field label { font-size: 13px; font-weight: 500; }
         .field-hint { font-size: 12px; color: var(--muted); }
 
-        input[type="text"], input[type="password"], input[type="number"], select {
+        /* 16px minimum prevents iOS Safari / PWA auto-zoom when focusing inputs */
+        input[type="text"], input[type="password"], input[type="number"], select, textarea {
           width: 100%;
           min-block-size: var(--target-size);
-          padding: 8px 12px;
+          padding: 9px 12px;
           border-radius: 10px;
           border: 1px solid var(--border);
           background: var(--surface-solid);
           color: var(--text);
           font-family: inherit;
-          font-size: 14px;
+          font-size: 16px;
         }
 
         .toggle-row {
@@ -412,22 +450,24 @@ public enum WebUIResources {
           cursor: pointer;
         }
         .toggle-row input[type="checkbox"] {
-          width: 18px;
-          height: 18px;
+          width: 20px;
+          height: 20px;
           accent-color: var(--accent);
+          flex-shrink: 0;
         }
 
         .kv-row {
           display: flex;
           justify-content: space-between;
+          align-items: center;
           gap: 12px;
-          padding: 7px 0;
+          padding: 9px 0;
           border-bottom: 1px solid var(--border);
           font-size: 14px;
         }
         .kv-row:last-child { border-bottom: none; }
         .kv-key { color: var(--muted); }
-        .kv-val { font-weight: 500; text-align: right; font-family: var(--mono); font-size: 13px; }
+        .kv-val { font-weight: 500; text-align: right; font-family: var(--mono); font-size: 13px; word-break: break-word; }
 
         /* Buttons (Liquid Glass Capsules) */
         .btn {
@@ -436,8 +476,7 @@ public enum WebUIResources {
           justify-content: center;
           gap: 6px;
           min-block-size: var(--target-size);
-          min-inline-size: var(--target-size);
-          padding: 0 14px;
+          padding: 0 16px;
           border-radius: 999px;
           border: 1px solid var(--border);
           background: var(--card);
@@ -449,7 +488,7 @@ public enum WebUIResources {
           white-space: nowrap;
           backdrop-filter: blur(18px);
           -webkit-backdrop-filter: blur(18px);
-          transition: background 140ms ease, transform 80ms ease;
+          transition: background 140ms ease;
         }
         .btn:hover:not(:disabled) { background: rgba(127, 127, 127, 0.16); }
         .btn:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -458,7 +497,6 @@ public enum WebUIResources {
           border-color: color-mix(in srgb, var(--accent) 55%, transparent);
         }
         .btn.danger { color: var(--red); border-color: color-mix(in srgb, var(--red) 45%, transparent); }
-        .btn.icon-only { padding: 0 10px; }
 
         /* Fixed Bottom Footer Bar */
         .footer-bar {
@@ -471,22 +509,24 @@ public enum WebUIResources {
           align-items: center;
           justify-content: space-between;
           gap: 8px;
-          flex-wrap: wrap;
-          padding: 10px max(16px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) 16px;
-          background: var(--surface);
+          padding: 10px max(16px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+          background: var(--surface-solid);
           border-top: 1px solid var(--border);
-          backdrop-filter: blur(26px) saturate(165%);
-          -webkit-backdrop-filter: blur(26px) saturate(165%);
+        }
+        .footer-group {
+          display: flex;
+          gap: 8px;
+          flex-wrap: wrap;
         }
 
         /* Toast Banner */
         .toast-layer {
           position: fixed;
-          top: calc(64px + env(safe-area-inset-top, 0px));
+          top: calc(env(safe-area-inset-top, 0px) + 114px);
           left: 50%;
           transform: translateX(-50%);
           width: min(560px, calc(100% - 28px));
-          z-index: 50;
+          z-index: 60;
           display: flex;
           flex-direction: column;
           gap: 8px;
@@ -495,14 +535,14 @@ public enum WebUIResources {
         .toast {
           pointer-events: auto;
           display: flex;
-          align-items: flex-start;
+          align-items: center;
           justify-content: space-between;
           gap: 12px;
-          padding: 12px 14px;
+          padding: 11px 14px;
           border-radius: 12px;
           background: var(--surface-solid);
-          border: 1.2px solid var(--accent);
-          box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+          border: 1.5px solid var(--accent);
+          box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
           font-size: 13px;
           font-weight: 500;
         }
@@ -533,17 +573,25 @@ public enum WebUIResources {
           color: var(--text);
           font-family: inherit;
           font-size: 14px;
-          font-weight: 500;
-          padding: 10px 4px;
+          font-weight: 600;
+          padding: 6px 0;
           min-block-size: var(--target-size);
           cursor: pointer;
           text-align: left;
         }
         .raw-item {
-          padding: 8px 0;
+          width: 100%;
+          text-align: left;
+          background: transparent;
+          border: none;
           border-top: 1px solid var(--border);
+          color: inherit;
+          padding: 10px 4px;
           font-size: 12px;
+          cursor: pointer;
+          display: block;
         }
+        .raw-item:hover { background: rgba(127, 127, 127, 0.08); }
         .raw-item-top {
           display: flex;
           justify-content: space-between;
@@ -551,25 +599,54 @@ public enum WebUIResources {
           flex-wrap: wrap;
         }
         .raw-key { font-family: var(--mono); font-weight: 600; }
-        .raw-val { font-family: var(--mono); color: var(--text); }
-        .raw-desc { color: var(--muted); margin-top: 2px; }
+        .raw-val { font-family: var(--mono); color: var(--text); word-break: break-all; }
+        .raw-desc { color: var(--muted); margin-top: 3px; line-height: 1.35; }
+        .raw-edit-bar {
+          display: grid;
+          grid-template-columns: 96px minmax(0, 1fr) auto;
+          gap: 8px;
+          margin-top: 12px;
+          padding-top: 12px;
+          border-top: 1px solid var(--border);
+        }
+
+        /* Firmware Catalog Rows */
+        .fw-row {
+          width: 100%;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          padding: 12px;
+          margin-top: 8px;
+          border-radius: 12px;
+          border: 1px solid var(--border);
+          background: var(--surface-solid);
+          color: var(--text);
+          font-family: inherit;
+          text-align: left;
+          cursor: pointer;
+        }
+        .fw-row:hover { border-color: var(--accent); }
+        .fw-row.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface-solid)); }
+        .fw-row-meta { display: flex; flex-direction: column; gap: 4px; }
+        .fw-badges { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 
         /* Network Layout Topology */
         .topo-wrap {
           display: flex;
           flex-direction: column;
           align-items: center;
-          padding: 16px 0;
-          overflow-x: auto;
+          padding: 16px;
         }
         .topo-node {
-          width: 210px;
+          width: min(240px, 100%);
           padding: 14px;
           border-radius: 16px;
           border: 1px solid var(--border);
-          background: var(--card);
+          background: var(--surface-solid);
+          color: var(--text);
           text-align: center;
-          backdrop-filter: blur(20px);
           cursor: pointer;
         }
         .topo-node:hover { border-color: var(--accent); }
@@ -578,7 +655,8 @@ public enum WebUIResources {
           flex-wrap: wrap;
           justify-content: center;
           gap: 20px;
-          margin-top: 24px;
+          margin-top: 16px;
+          width: 100%;
         }
         .topo-link {
           display: flex;
@@ -601,11 +679,14 @@ public enum WebUIResources {
           font-weight: 600;
           padding: 2px 8px;
           border-radius: 999px;
-          background: color-mix(in srgb, var(--accent) 16%, transparent);
+          background: color-mix(in srgb, var(--accent) 18%, transparent);
           color: var(--text);
         }
-        .badge.green { background: color-mix(in srgb, var(--green) 18%, transparent); }
-        .badge.orange { background: color-mix(in srgb, var(--orange) 22%, transparent); }
+        .badge.green { background: color-mix(in srgb, var(--green) 22%, transparent); }
+        .badge.orange { background: color-mix(in srgb, var(--orange) 24%, transparent); }
+
+        .verify-ok { color: var(--green); font-weight: 600; font-size: 13px; }
+        .verify-fail { color: var(--red); font-weight: 600; font-size: 13px; }
 
         /* Native Dialog Modals */
         dialog {
@@ -619,7 +700,7 @@ public enum WebUIResources {
         }
         dialog:modal { overscroll-behavior: contain; }
         dialog::backdrop {
-          background: rgba(0, 0, 0, 0.5);
+          background: rgba(0, 0, 0, 0.55);
           backdrop-filter: blur(6px);
           overflow: hidden;
           overscroll-behavior: contain;
@@ -638,7 +719,7 @@ public enum WebUIResources {
           margin-top: 16px;
         }
 
-        /* Mobile Drawer */
+        /* Mobile Drawer & Responsive Footer */
         .mobile-menu-btn { display: none; }
         .drawer-backdrop { display: none; }
 
@@ -649,7 +730,7 @@ public enum WebUIResources {
             left: 0;
             top: 0;
             bottom: 0;
-            width: min(300px, 85vw);
+            width: min(300px, 84vw);
             transform: translateX(-105%);
             transition: transform 200ms ease;
           }
@@ -658,11 +739,20 @@ public enum WebUIResources {
             display: block;
             position: fixed;
             inset: 0;
-            background: rgba(0, 0, 0, 0.45);
-            z-index: 25;
+            background: rgba(0, 0, 0, 0.55);
+            z-index: 35;
           }
           .mobile-menu-btn { display: inline-flex; }
           .footer-bar { left: 0; }
+          .footer-summary-grid {
+            display: grid !important;
+            grid-template-columns: 1fr 1fr;
+            width: 100%;
+            gap: 8px;
+          }
+          .footer-summary-grid .btn { width: 100%; padding: 0 10px; font-size: 12px; }
+          .raw-edit-bar { grid-template-columns: 80px minmax(0, 1fr); }
+          .raw-edit-bar button { grid-column: 1 / -1; width: 100%; }
         }
       </style>
     </head>
@@ -673,7 +763,7 @@ public enum WebUIResources {
       <section id="loginView" class="login-wrap">
         <div class="glass-panel login-card">
           <div class="brand-row">
-            <img src="/icon.svg" alt="Tarmac icon">
+            <img src="/icon.png" alt="Tarmac app icon">
             <div>
               <h1>Tarmac</h1>
               <p class="field-hint">AirPort Express and AirPlay 2 Web Console</p>
@@ -698,10 +788,10 @@ public enum WebUIResources {
         <aside id="sidebar" class="sidebar" aria-label="AirPort Base Stations">
           <div class="sidebar-header">
             <div class="sidebar-title">
-              <img src="/icon.svg" alt="" aria-hidden="true">
+              <img src="/icon.png" alt="" aria-hidden="true">
               <span>Tarmac</span>
             </div>
-            <button type="button" class="btn icon-only mobile-menu-btn" aria-label="Close sidebar" onclick="toggleDrawer(false)">Close</button>
+            <button type="button" class="btn mobile-menu-btn" aria-label="Close sidebar" onclick="toggleDrawer(false)">Close</button>
           </div>
           <div class="sidebar-list">
             <div class="sidebar-label">AirPort Base Stations</div>
@@ -709,18 +799,19 @@ public enum WebUIResources {
           </div>
           <div class="sidebar-footer">
             <button type="button" class="btn" style="flex:1;" onclick="openConnectDialog()">Configure Other</button>
-            <button type="button" class="btn icon-only" aria-label="Network Layout" title="Network Layout" onclick="selectTab('layout')">Map</button>
-            <button type="button" class="btn icon-only" aria-label="Refresh Devices" title="Refresh" onclick="loadDevices(true)">Refresh</button>
+            <button type="button" class="btn" aria-label="Network Layout" onclick="selectTab('layout')">Map</button>
+            <button type="button" class="btn" aria-label="Refresh Devices" onclick="loadDevices(true)">Refresh</button>
           </div>
         </aside>
 
         <main class="main-pane">
           <header class="topbar">
-            <div class="topbar-left">
+            <div class="topbar-row">
               <button type="button" class="btn mobile-menu-btn" onclick="toggleDrawer(true)">Devices</button>
-              <nav id="tabBar" class="tab-bar" aria-label="Device Sections"></nav>
+              <div id="topbarTitle" class="topbar-title">Tarmac</div>
+              <button type="button" class="btn" onclick="signOut()">Sign Out</button>
             </div>
-            <button type="button" class="btn" onclick="signOut()">Sign Out</button>
+            <nav id="tabBar" class="tab-bar" aria-label="Device Sections"></nav>
           </header>
 
           <div id="contentArea" class="content-scroll"></div>
@@ -735,7 +826,7 @@ public enum WebUIResources {
         <form id="connectForm">
           <div class="field">
             <label for="connectHost">IP Address or Hostname</label>
-            <input id="connectHost" type="text" placeholder="10.0.1.1" required autofocus>
+            <input id="connectHost" type="text" placeholder="10.0.1.1" required>
           </div>
           <div class="field">
             <label for="connectPassword">Base Station Password</label>
@@ -794,9 +885,14 @@ public enum WebUIResources {
           deviceState: null,
           topology: null,
           firmwareCatalog: [],
+          selectedFirmwareVersion: null,
+          firmwareVerification: null,
+          isVerifyingFirmware: false,
+          firmwareRiskAcknowledged: false,
           showRawInspector: false,
-          pendingChangeSet: null,
-          pendingConfirmAction: null
+          rawEditKey: "",
+          rawEditValue: "",
+          pendingChangeSet: null
         };
 
         function esc(value) {
@@ -816,7 +912,9 @@ public enum WebUIResources {
           span.textContent = message;
           const closeBtn = document.createElement("button");
           closeBtn.type = "button";
-          closeBtn.className = "btn icon-only";
+          closeBtn.className = "btn";
+          closeBtn.style.minBlockSize = "30px";
+          closeBtn.style.padding = "0 10px";
           closeBtn.textContent = "Dismiss";
           closeBtn.onclick = () => el.remove();
           el.appendChild(span);
@@ -908,6 +1006,7 @@ public enum WebUIResources {
         async function loadDeviceState(id) {
           try {
             state.deviceState = await api("/api/devices/" + encodeURIComponent(id) + "/state");
+            document.getElementById("topbarTitle").textContent = state.deviceState?.station?.name || "Tarmac";
             renderSidebar();
             renderContent();
           } catch (ex) {
@@ -918,6 +1017,7 @@ public enum WebUIResources {
         async function loadTopology() {
           try {
             state.topology = await api("/api/topology");
+            document.getElementById("topbarTitle").textContent = "Network Layout";
             renderContent();
           } catch (ex) {
             toast(ex.message, "error");
@@ -939,6 +1039,7 @@ public enum WebUIResources {
           if (tabId === "layout") {
             await loadTopology();
           } else {
+            document.getElementById("topbarTitle").textContent = state.deviceState?.station?.name || "Tarmac";
             renderContent();
           }
         }
@@ -1079,11 +1180,9 @@ public enum WebUIResources {
             </div>`;
           footer.classList.remove("hidden");
           footer.innerHTML = `
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <div class="footer-group footer-summary-grid" style="width:100%;justify-content:space-between;">
               <button type="button" class="btn" ${!ds.isAuthenticated ? "disabled" : ""} onclick="exportBackup('baseconfig')">Export .baseconfig</button>
               <button type="button" class="btn" ${!ds.isAuthenticated ? "disabled" : ""} onclick="exportBackup('apxconfig')">Export .apxconfig</button>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="btn" ${!ds.isAuthenticated ? "disabled" : ""} onclick="askMaintenance('restart')">Restart Base Station</button>
               <button type="button" class="btn danger" ${!ds.isAuthenticated ? "disabled" : ""} onclick="askMaintenance('restore-defaults')">Restore Defaults</button>
             </div>`;
@@ -1239,6 +1338,15 @@ public enum WebUIResources {
           footer.innerHTML = `<span></span><button type="button" class="btn primary" onclick="stageCore()">Review Changes</button>`;
         }
 
+        function fillRawEditor(key, val) {
+          state.rawEditKey = key;
+          state.rawEditValue = val === "[REDACTED]" ? "" : val;
+          const kEl = document.getElementById("rawKeyInput");
+          const vEl = document.getElementById("rawValInput");
+          if (kEl) kEl.value = state.rawEditKey;
+          if (vEl) { vEl.value = state.rawEditValue; vEl.focus(); }
+        }
+
         function renderAdvanced(area, footer, ds) {
           const a = ds.advanced;
           const raw = ds.rawProperties || [];
@@ -1273,21 +1381,45 @@ public enum WebUIResources {
                 <span>Raw Configuration Property Inspector</span>
                 <span class="field-hint">${raw.length} properties (${state.showRawInspector ? "Hide" : "Show"})</span>
               </button>
-              ${state.showRawInspector ? raw.map(p => `
-                <div class="raw-item">
-                  <div class="raw-item-top">
-                    <span><span class="raw-key">${esc(p.key)}</span> ${esc(p.label && p.label !== p.key ? p.label : "")} <span class="field-hint">${esc(p.typeName)}</span></span>
-                    <span class="raw-val">${esc(p.displayValue)}</span>
-                  </div>
-                  ${p.summary ? `<div class="raw-desc">${esc(p.summary)}</div>` : ""}
-                </div>`).join("") : ""}
+              ${state.showRawInspector ? `
+                <p class="field-hint" style="margin:6px 0 8px;">Tap any property to load it into the editor below. Export a backup before editing raw keys.</p>
+                <div class="raw-edit-bar">
+                  <input id="rawKeyInput" type="text" maxlength="4" placeholder="Key" value="${esc(state.rawEditKey)}" aria-label="4-character property key">
+                  <input id="rawValInput" type="text" placeholder="Value" value="${esc(state.rawEditValue)}" aria-label="Property value">
+                  <button type="button" class="btn primary" onclick="stageRawEdit()">Stage Raw Edit</button>
+                </div>
+                <div style="margin-top:10px;">
+                  ${raw.map(p => `
+                    <button type="button" class="raw-item" onclick="fillRawEditor('${esc(p.key)}', '${esc(p.displayValue)}')">
+                      <div class="raw-item-top">
+                        <span><span class="raw-key">${esc(p.key)}</span> ${esc(p.label && p.label !== p.key ? p.label : "")} <span class="field-hint">${esc(p.typeName)}</span></span>
+                        <span class="raw-val">${esc(p.displayValue)}</span>
+                      </div>
+                      ${p.summary ? `<div class="raw-desc">${esc(p.summary)}</div>` : ""}
+                    </button>`).join("")}
+                </div>` : ""}
             </div>`;
           footer.classList.remove("hidden");
           footer.innerHTML = `<span></span><button type="button" class="btn primary" onclick="stageAdvanced()">Review Advanced Changes</button>`;
         }
 
+        function fwActionLabel(version, installed) {
+          if (version === installed) return "Reflash";
+          const a = version.split(".").map(Number);
+          const b = installed.split(".").map(Number);
+          for (let i = 0; i < Math.max(a.length, b.length); i++) {
+            const x = a[i] || 0, y = b[i] || 0;
+            if (x > y) return "Update";
+            if (x < y) return "Downgrade";
+          }
+          return "Reflash";
+        }
+
         function renderFirmware(area, footer, ds) {
           const s = ds.station;
+          const v = state.firmwareVerification;
+          const canInstall = ds.isAuthenticated && v && v.isModelCompatible && v.isIntegrityVerified && state.firmwareRiskAcknowledged && !state.isVerifyingFirmware;
+
           area.innerHTML = `
             <div class="section-head">
               <h2>Firmware Maintenance</h2>
@@ -1297,16 +1429,48 @@ public enum WebUIResources {
               <strong>Warning:</strong> Never disconnect power during a firmware update. Export a backup before modifying firmware on ${esc(s.modelDisplayName)}.
             </div>
             <div class="group-card">
-              <div class="group-title">Official Apple Firmware Catalog</div>
-              <button type="button" class="btn" onclick="checkFirmwareCatalog('${esc(s.modelIdentifier)}')">Check Official Catalog</button>
-              <div id="fwList" style="margin-top:12px;">
-                ${state.firmwareCatalog.length ? state.firmwareCatalog.map(pkg => `
-                  <div class="kv-row">
-                    <span><strong>Version ${esc(pkg.version)}</strong> ${pkg.isNewest ? `<span class="badge green">Newest</span>` : ""} ${pkg.version === s.firmwareVersion ? `<span class="badge">Installed</span>` : ""}</span>
-                    <span class="kv-val">${(pkg.sizeBytes / 1048576).toFixed(2)} MB</span>
-                  </div>`).join("") : `<p class="field-hint">Click Check Official Catalog to load available releases.</p>`}
+              <div class="group-title">Firmware Source</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <input id="fwUploadInput" type="file" accept=".basebinary" class="hidden" onchange="uploadFirmwareFile(this.files[0])">
+                <button type="button" class="btn" onclick="document.getElementById('fwUploadInput').click()" ${state.isVerifyingFirmware ? "disabled" : ""}>Upload Local .basebinary</button>
+                <button type="button" class="btn" onclick="checkFirmwareCatalog('${esc(s.modelIdentifier)}')" ${state.isVerifyingFirmware ? "disabled" : ""}>Check Official Catalog</button>
               </div>
+              ${state.isVerifyingFirmware ? `<p class="field-hint" style="margin-top:10px;">Downloading and verifying firmware integrity...</p>` : ""}
+            </div>
+            ${state.firmwareCatalog.length ? `
+              <div class="group-card">
+                <div class="group-title">Official Apple Firmware Catalog</div>
+                <p class="field-hint">Select a version to download and verify it before installing or reflashing.</p>
+                ${state.firmwareCatalog.map(pkg => `
+                  <button type="button" class="fw-row${state.selectedFirmwareVersion === pkg.version ? " selected" : ""}" onclick="verifyCatalogFirmware('${esc(s.modelIdentifier)}', '${esc(pkg.version)}')" ${state.isVerifyingFirmware ? "disabled" : ""}>
+                    <span class="fw-row-meta">
+                      <strong>Version ${esc(pkg.version)}</strong>
+                      <span class="fw-badges">
+                        ${pkg.isNewest ? `<span class="badge green">Newest</span>` : ""}
+                        ${pkg.version === s.firmwareVersion ? `<span class="badge">Installed</span>` : ""}
+                        <span class="badge">${fwActionLabel(pkg.version, s.firmwareVersion)}</span>
+                      </span>
+                    </span>
+                    <span class="kv-val">${(pkg.sizeBytes / 1048576).toFixed(2)} MB</span>
+                  </button>`).join("")}
+              </div>` : ""}
+            ${v ? `
+              <div class="group-card">
+                <div class="group-title">Verification Result</div>
+                <div style="margin-bottom:6px;"><strong>Selected Version:</strong> ${esc(v.version)}</div>
+                <div class="${v.isModelCompatible ? "verify-ok" : "verify-fail"}">${v.isModelCompatible ? "Hardware model matches" : "Hardware model mismatch"}</div>
+                <div class="${v.isIntegrityVerified ? "verify-ok" : "verify-fail"}" style="margin-top:4px;">${v.isIntegrityVerified ? "File integrity verified" : "File integrity check failed"}</div>
+                <p class="field-hint" style="margin-top:8px;">${esc(v.verificationSummary)}</p>
+                <div class="field-hint" style="font-family:var(--mono);margin-top:6px;word-break:break-all;">SHA-256: ${esc(v.sha256Digest)}</div>
+              </div>` : ""}
+            <div class="group-card">
+              <label class="toggle-row">
+                <span>I understand the risks and confirm a backup has been saved.</span>
+                <input type="checkbox" ${state.firmwareRiskAcknowledged ? "checked" : ""} onchange="state.firmwareRiskAcknowledged=this.checked;renderContent();">
+              </label>
             </div>`;
+          footer.classList.remove("hidden");
+          footer.innerHTML = `<span></span><button type="button" class="btn danger" ${!canInstall ? "disabled" : ""} onclick="askFlashFirmware()">Install Verified Firmware</button>`;
         }
 
         function renderLayout(area) {
@@ -1332,7 +1496,7 @@ public enum WebUIResources {
                 ${t.deviceNodes.length ? t.deviceNodes.map(n => {
                   const isWireless = n.connectionMedium === "wireless";
                   return `
-                    <div>
+                    <div style="display:flex;flex-direction:column;align-items:center;">
                       <div class="topo-link">
                         <div class="topo-line${isWireless ? " wireless" : ""}"></div>
                         <span class="badge">${isWireless ? "Wi-Fi" : "Ethernet"}</span>
@@ -1357,6 +1521,101 @@ public enum WebUIResources {
             state.firmwareCatalog = await api("/api/firmware/catalog?model=" + encodeURIComponent(model));
             renderContent();
             toast("Loaded " + state.firmwareCatalog.length + " firmware entries.", "success");
+          } catch (ex) {
+            toast(ex.message, "error");
+          }
+        }
+
+        async function verifyCatalogFirmware(model, version) {
+          state.selectedFirmwareVersion = version;
+          state.isVerifyingFirmware = true;
+          state.firmwareVerification = null;
+          state.firmwareRiskAcknowledged = false;
+          renderContent();
+          try {
+            const id = state.deviceState.station.id;
+            const res = await api("/api/devices/" + encodeURIComponent(id) + "/firmware/verify-catalog", {
+              method: "POST",
+              body: JSON.stringify({ model, version })
+            });
+            state.firmwareVerification = res;
+            toast(res.verificationSummary, res.isModelCompatible && res.isIntegrityVerified ? "success" : "error");
+          } catch (ex) {
+            toast(ex.message, "error");
+          } finally {
+            state.isVerifyingFirmware = false;
+            renderContent();
+          }
+        }
+
+        async function uploadFirmwareFile(file) {
+          if (!file) return;
+          state.selectedFirmwareVersion = null;
+          state.isVerifyingFirmware = true;
+          state.firmwareVerification = null;
+          state.firmwareRiskAcknowledged = false;
+          renderContent();
+          try {
+            const id = state.deviceState.station.id;
+            const buf = await file.arrayBuffer();
+            const res = await fetch("/api/devices/" + encodeURIComponent(id) + "/firmware/verify-upload", {
+              method: "POST",
+              credentials: "same-origin",
+              headers: {
+                "Content-Type": "application/octet-stream",
+                "X-Filename": file.name
+              },
+              body: buf
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data?.error?.userMessage || "Firmware verification failed.");
+            state.firmwareVerification = data;
+            toast(data.verificationSummary, data.isModelCompatible && data.isIntegrityVerified ? "success" : "error");
+          } catch (ex) {
+            toast(ex.message, "error");
+          } finally {
+            state.isVerifyingFirmware = false;
+            renderContent();
+          }
+        }
+
+        function askFlashFirmware() {
+          const v = state.firmwareVerification;
+          if (!v || !v.confirmationToken) return;
+          document.getElementById("confirmDialogTitle").textContent = "Install Verified Firmware";
+          document.getElementById("confirmDialogMessage").textContent = "Firmware " + v.version + " has been verified for this base station. Do not disconnect power during installation.";
+          const btn = document.getElementById("confirmDialogActionBtn");
+          btn.textContent = "Install Firmware";
+          btn.onclick = async () => {
+            document.getElementById("confirmDialog").close();
+            try {
+              const id = state.deviceState.station.id;
+              await api("/api/devices/" + encodeURIComponent(id) + "/firmware/flash", {
+                method: "POST",
+                body: JSON.stringify({ confirmationToken: v.confirmationToken })
+              });
+              toast("Firmware " + v.version + " verified and staged for installation.", "success");
+            } catch (ex) {
+              toast(ex.message, "error");
+            }
+          };
+          document.getElementById("confirmDialog").showModal();
+        }
+
+        async function stageRawEdit() {
+          const key = (document.getElementById("rawKeyInput")?.value || "").trim();
+          const value = document.getElementById("rawValInput")?.value ?? "";
+          if (key.length !== 4) {
+            toast("ACP property keys must be exactly 4 characters.", "error");
+            return;
+          }
+          try {
+            const id = state.deviceState.station.id;
+            const cs = await api("/api/devices/" + encodeURIComponent(id) + "/stage-raw", {
+              method: "POST",
+              body: JSON.stringify({ key, value })
+            });
+            openReviewDialog(cs);
           } catch (ex) {
             toast(ex.message, "error");
           }
@@ -1427,6 +1686,17 @@ public enum WebUIResources {
           await sendStage("advanced", { advanced });
         }
 
+        function openReviewDialog(cs) {
+          state.pendingChangeSet = cs;
+          document.getElementById("reviewWarnings").innerHTML = (cs.warnings || []).map(w =>
+            `<div class="callout warn"><strong>${esc(w.title)}:</strong> ${esc(w.message)}</div>`
+          ).join("");
+          document.getElementById("reviewDiffs").innerHTML = cs.diffs.map(d =>
+            `<div class="diff-row"><strong>${esc(d.fieldLabel)}</strong><div class="field-hint">${esc(d.oldDisplayValue)} to ${esc(d.newDisplayValue)}</div></div>`
+          ).join("");
+          document.getElementById("reviewDialog").showModal();
+        }
+
         async function sendStage(section, payload) {
           try {
             const id = state.deviceState.station.id;
@@ -1438,14 +1708,7 @@ public enum WebUIResources {
               toast("No settings have changed since the last read.", "info");
               return;
             }
-            state.pendingChangeSet = cs;
-            document.getElementById("reviewWarnings").innerHTML = (cs.warnings || []).map(w =>
-              `<div class="callout warn"><strong>${esc(w.title)}:</strong> ${esc(w.message)}</div>`
-            ).join("");
-            document.getElementById("reviewDiffs").innerHTML = cs.diffs.map(d =>
-              `<div class="diff-row"><strong>${esc(d.fieldLabel)}</strong><div class="field-hint">${esc(d.oldDisplayValue)} to ${esc(d.newDisplayValue)}</div></div>`
-            ).join("");
-            document.getElementById("reviewDialog").showModal();
+            openReviewDialog(cs);
           } catch (ex) {
             toast(ex.message, "error");
           }

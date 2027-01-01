@@ -32,6 +32,13 @@ chmod +x "$MACOS_DIR/$APP_NAME"
 if [[ -f "$ICON_PATH" ]]; then
     cp "$ICON_PATH" "$RESOURCES_DIR/AppIcon.icns"
 fi
+if [[ -f "$ROOT_DIR/Assets/AppIcon.png" ]]; then
+    if command -v sips >/dev/null 2>&1; then
+        sips -z 512 512 "$ROOT_DIR/Assets/AppIcon.png" --out "$RESOURCES_DIR/AppIcon.png" >/dev/null
+    else
+        cp "$ROOT_DIR/Assets/AppIcon.png" "$RESOURCES_DIR/AppIcon.png"
+    fi
+fi
 
 cat > "$CONTENTS_DIR/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
