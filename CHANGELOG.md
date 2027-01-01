@@ -6,8 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.0.2-alpha] - 2027-01-01
+
 ### Added
 - **About Section in Settings (`AirPortExpressApp`)**: Added an About Tarmac section in `AppPreferencesView` displaying the dynamic version/build number, project summary, and links to the GitHub repository and releases page.
+- **Selectable Firmware Versions & Local File Verification (`AirPortCore`, `AirPortExpressApp`)**: Made official catalog rows selectable with Update/Reflash/Downgrade badges, added firmware download and integrity verification, wired the local `.basebinary` file importer, and routed installation through the guarded confirmation flow.
+- **Live Operation Progress Banner (`AirPortExpressApp`)**: Added a Liquid Glass progress banner with a spinner and status text while connecting, applying changes, waiting for the base station to finish reloading, or downloading firmware.
+- **In-App Settings Section (`AirPortExpressApp`)**: Expanded `AppPreferencesView` into a full settings sheet (accessible from the sidebar gear button and `Cmd+,`) covering auto-connect, background monitoring, enhanced Liquid Glass sidebar, Keychain password clearing, error log inspection/clearing, and Web UI CLI guidance.
+- **Enhanced Liquid Glass Sidebar (`AirPortExpressApp`)**: Updated `TopologyView` to render translucent frosted device cards with `Connected` badges, a subtle material backdrop, and a bottom glass toolbar with Configure Other, Settings, and Refresh controls.
 
 ### Fixed
 - **Notification Banner Overlay Layout (`AirPortExpressApp`)**: Moved status, loading, and error banners into a safe-area-respecting top overlay on the detail view with animations scoped to the overlay so showing or dismissing notifications no longer shifts content or the sidebar behind the titlebar.
@@ -23,12 +29,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Uniform Top Toolbar Icon Bar (`AirPortExpressApp`)**: Replaced the asymmetric segmented `Picker` in the top toolbar with a uniform custom Liquid Glass icon bar featuring equal-width buttons, symmetrical inner capsule padding on all sides, tooltips, and balanced trailing alignment.
 - **Local Firmware File Picker (`AirPortExpressApp`)**: Replaced SwiftUI `.fileImporter` with a native AppKit `NSOpenPanel` in `FirmwareMaintenanceView` supporting `.basebinary` and generic firmware image files reliably.
 - **Behind-Window Sidebar Translucency (`AirPortExpressApp`)**: Switched the sidebar backdrop to `NSVisualEffectView` (`blendingMode: .behindWindow`, `material: .hudWindow`) and enabled `.containerBackground(.ultraThinMaterial, for: .window)` so desktop translucency renders cleanly through the sidebar.
-
-### Added
-- **Selectable Firmware Versions & Local File Verification (`AirPortCore`, `AirPortExpressApp`)**: Made official catalog rows selectable with Update/Reflash/Downgrade badges, added firmware download and integrity verification, wired the local `.basebinary` file importer, and routed installation through the guarded confirmation flow.
-- **Live Operation Progress Banner (`AirPortExpressApp`)**: Added a Liquid Glass progress banner with a spinner and status text while connecting, applying changes, waiting for the base station to finish reloading, or downloading firmware.
-- **In-App Settings Section (`AirPortExpressApp`)**: Expanded `AppPreferencesView` into a full settings sheet (accessible from the sidebar gear button and `Cmd+,`) covering auto-connect, background monitoring, enhanced Liquid Glass sidebar, Keychain password clearing, error log inspection/clearing, and Web UI CLI guidance.
-- **Enhanced Liquid Glass Sidebar (`AirPortExpressApp`)**: Updated `TopologyView` to render translucent frosted device cards with `Connected` badges, a subtle material backdrop, and a bottom glass toolbar with Configure Other, Settings, and Refresh controls.
 
 ## [1.0.1-alpha] - 2027-01-01
 
