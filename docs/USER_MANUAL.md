@@ -164,6 +164,8 @@ Tarmac includes a self-contained, password-protected HTTPS Web UI built directly
 4. Optionally enable **Restrict access to this Mac only (`127.0.0.1`)** if you do not want other LAN devices to connect.
 5. Toggle **Enable embedded Web UI** on and click **Start**. Use **Copy URL** or **Open in Browser** to connect.
 
+![Tarmac Settings: General, Appearance, and Embedded Web UI](images/macos-settings-general-webui.png)
+
 ### Desktop Web Console
 
 ![Tarmac Embedded Web UI on Desktop](images/web-desktop-summary.png)
@@ -191,6 +193,8 @@ To install it as a standalone app on iPhone or iPad:
 ---
 
 ## 11. Custom TLS Certificates
+
+![Tarmac Settings: TLS Certificate and Background Mode](images/macos-settings-tls-background.png)
 
 By default, the embedded Web UI serves HTTPS using an automatically generated local self-signed P-256 certificate. To use your own certificate:
 1. Open **Tarmac Settings** -> **TLS Certificate**.
