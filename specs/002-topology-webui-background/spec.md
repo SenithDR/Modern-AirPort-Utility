@@ -15,7 +15,7 @@
 - Q: Which network interfaces should the embedded Web UI listen on by default when enabled? -> A: Option A - Listen on all local network interfaces (`0.0.0.0`) by default over HTTPS, with an optional Settings toggle to restrict access to this Mac only (`127.0.0.1`).
 - Q: Which custom TLS certificate file formats should the Settings UI accept for the embedded Web UI? -> A: Option A - Support both separate PEM certificate (`.crt`/`.pem`) + private key (`.key`/`.pem`) files and PKCS#12 (`.p12`/`.pfx`) bundles with an optional import passphrase.
 - Q: How should the on-demand Network Layout view open when you click its button? -> A: Option C - Open the Network Layout in a separate standalone window that can stay open alongside the main window.
-- Q: How should the macOS Dock icon behave when Tarmac is running in the background with its main window closed or launched hidden? -> A: Option A - Hide the Dock icon while running in the background when the menu bar icon is enabled; keep the Dock icon visible if the menu bar icon is disabled.
+- Q: How should the macOS Dock icon behave when Tarmac is running in the background with its main window closed or launched hidden? -> A: Option B - Always hide the Dock icon while running in the background; reopening Tarmac from Spotlight, Applications, or Finder must activate and show the already running instance rather than launching a second instance.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -86,7 +86,7 @@ A user who relies on Tarmac's embedded Web UI or ongoing AirPort status monitori
 3. **Given** the user toggles "Start automatically at login" on or off, **When** the change is saved, **Then** the system login item registration reflects the setting immediately and reports a friendly message if system approval is required.
 4. **Given** "Start automatically at login" is enabled, **When** the user chooses "Start hidden in background" versus "Open main window", **Then** subsequent automatic launches honor that visibility choice.
 5. **Given** "Show menu bar icon when running in background" is enabled, **When** Tarmac is running in the background, **Then** a clean, emoji-free macOS menu bar icon appears offering Open Tarmac, Web UI status, Copy/Open Web UI URL, Start/Stop Web UI, and Quit actions.
-6. **Given** "Show menu bar icon when running in background" is disabled and Tarmac is running hidden, **When** the user launches or activates Tarmac from Applications, Dock, or Spotlight, **Then** the main window opens immediately without losing active background services.
+6. **Given** "Show menu bar icon when running in background" is disabled and Tarmac is running hidden with no Dock icon, **When** the user launches or activates Tarmac from Spotlight, Applications, or Finder, **Then** the already running instance is brought forward and opens its main window immediately without launching a second instance or losing active background services.
 
 ---
 
@@ -122,9 +122,9 @@ A user who relies on Tarmac's embedded Web UI or ongoing AirPort status monitori
 - **FR-016**: The Settings screen MUST provide a "Keep running in background when window closes" option so the embedded Web UI and device monitoring continue operating after closing the main window.
 - **FR-017**: The Settings screen MUST provide a "Start automatically at login" option that registers or unregisters the app as a system login item and clearly informs the user if system permission or approval is needed.
 - **FR-018**: The Settings screen MUST allow users to choose whether automatic launch starts with the main window open or hidden in the background.
-- **FR-019**: The Settings screen MUST provide a toggle to show or hide a macOS menu bar icon while the application is running in the background. When running in the background with the menu bar icon enabled, the Dock icon MUST hide automatically (and reappear when a window is opened); when the menu bar icon is disabled, the Dock icon MUST remain visible so the user always has an easy way to reopen the main window.
+- **FR-019**: The Settings screen MUST provide a toggle to show or hide a macOS menu bar icon while the application is running in the background. While running in the background with no open windows, the Dock icon MUST always remain hidden (regardless of menu bar icon visibility) and reappear whenever a window is opened.
 - **FR-020**: When enabled, the menu bar icon MUST display a professional, emoji-free menu offering quick actions to open the main window, inspect Web UI running status, copy or open the Web UI URL, start/stop the Web UI, and quit the application completely.
-- **FR-021**: When the main window is hidden (at login or after closing) and the menu bar icon is disabled, reopening or activating the application MUST reliably restore the main window while preserving any active Web UI session.
+- **FR-021**: Tarmac MUST run as a single instance per user session. When the main window is hidden (at login or after closing) and the menu bar icon is disabled, reopening or activating Tarmac from Spotlight, Applications, or Finder MUST activate the already running instance and restore its main window while preserving any active Web UI session, rather than launching a duplicate instance.
 - **FR-022**: All new UI views, menus, status labels, and error messages MUST remain emoji-free, professional, and plain-language, while backend logs record errors only with mandatory secret redaction (never logging Web UI passwords, base station passwords, or private key contents).
 
 ### Key Entities
