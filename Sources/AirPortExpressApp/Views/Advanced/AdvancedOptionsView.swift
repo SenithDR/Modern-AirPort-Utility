@@ -15,6 +15,7 @@ public struct AdvancedOptionsView: View {
     @State private var rawKey: String = ""
     @State private var rawValue: String = ""
     @State private var showRawInspector: Bool = false
+    @State private var isHoveringRawHeader: Bool = false
 
     public init(
         config: Binding<AdvancedConfiguration>,
@@ -114,54 +115,96 @@ public struct AdvancedOptionsView: View {
                     .padding(8)
                 }
 
-                DisclosureGroup("Raw Configuration Property Inspector (Guarded)", isExpanded: $showRawInspector) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Export a backup before editing raw properties. Sensitive keys are always masked.")
-                            .font(.caption)
-                            .foregroundStyle(.orange)
-
-                        ForEach(config.rawProperties) { prop in
-                            VStack(alignment: .leading, spacing: 2) {
-                                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                    Text(prop.key)
-                                        .font(.caption.monospaced().weight(.semibold))
-                                    if !prop.label.isEmpty && prop.label != prop.key {
-                                        Text(prop.label)
-                                            .font(.caption.weight(.medium))
-                                    }
-                                    Text(prop.typeName)
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                    Spacer()
-                                    Text(prop.displayValue)
-                                        .font(.caption.monospaced())
-                                        .textSelection(.enabled)
-                                }
-                                if !prop.summary.isEmpty {
-                                    Text(prop.summary)
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                            .padding(.vertical, 2)
+                VStack(alignment: .leading, spacing: 0) {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.18)) {
+                            showRawInspector.toggle()
                         }
-
-                        Divider()
-                        HStack {
-                            TextField("4-char key", text: $rawKey)
-                                .textFieldStyle(.roundedBorder)
-                                .frame(width: 100)
-                            TextField("Value", text: $rawValue)
-                                .textFieldStyle(.roundedBorder)
-                            Button("Stage Raw Edit") {
-                                onStageRawEdit(rawKey, .string(rawValue))
-                            }
-                            .disabled(!isAuthenticated || rawKey.count != 4)
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                                .rotationEffect(.degrees(showRawInspector ? 90 : 0))
+                            Text("Raw Configuration Property Inspector")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            Text("\(config.rawProperties.count) properties")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text(showRawInspector ? "Hide" : "Show")
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(Color.accentColor)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            isHoveringRawHeader ? Color.primary.opacity(0.06) : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        )
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .focusEffectDisabled()
+                    .onHover { hovering in
+                        withAnimation(.easeInOut(duration: 0.14)) {
+                            isHoveringRawHeader = hovering
                         }
                     }
-                    .padding(.top, 8)
+
+                    if showRawInspector {
+                        Divider()
+                            .padding(.horizontal, 12)
+
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Export a backup before editing raw properties. Sensitive keys are always masked.")
+                                .font(.caption)
+                                .foregroundStyle(.orange)
+
+                            ForEach(config.rawProperties) { prop in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                        Text(prop.key)
+                                            .font(.caption.monospaced().weight(.semibold))
+                                        if !prop.label.isEmpty && prop.label != prop.key {
+                                            Text(prop.label)
+                                                .font(.caption.weight(.medium))
+                                        }
+                                        Text(prop.typeName)
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                        Spacer()
+                                        Text(prop.displayValue)
+                                            .font(.caption.monospaced())
+                                            .textSelection(.enabled)
+                                    }
+                                    if !prop.summary.isEmpty {
+                                        Text(prop.summary)
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                                .padding(.vertical, 2)
+                            }
+
+                            Divider()
+                            HStack {
+                                TextField("4-char key", text: $rawKey)
+                                    .textFieldStyle(.roundedBorder)
+                                    .frame(width: 100)
+                                TextField("Value", text: $rawValue)
+                                    .textFieldStyle(.roundedBorder)
+                                Button("Stage Raw Edit") {
+                                    onStageRawEdit(rawKey, .string(rawValue))
+                                }
+                                .disabled(!isAuthenticated || rawKey.count != 4)
+                            }
+                        }
+                        .padding(12)
+                    }
                 }
-                .padding(10)
                 .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 
                 GlassEffectContainer(spacing: 12) {

@@ -483,7 +483,7 @@ public final class AppViewModel {
             connectedClients = []
             airPlayDiagnostics = try await discoveryService.inspectAirPlayDiagnostics(for: refreshed)
             showingConfigureOther = false
-            statusMessage = "Connected to \(refreshed.name) (read-only)."
+            statusMessage = "Connected to \(refreshed.name)."
         } catch let err as UserFacingError {
             activeError = err
             await errorLogStore.recordError(

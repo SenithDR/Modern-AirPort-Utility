@@ -36,14 +36,7 @@ public struct DeviceSummaryView: View {
                     Spacer()
                     if !isAuthenticated {
                         Button("Authenticate", action: onConnectTapped)
-                            .buttonStyle(.borderedProminent)
-                    } else {
-                        Label("Read-Only Session", systemImage: "lock.open")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(.quaternary, in: Capsule())
+                            .buttonStyle(.glassProminent)
                     }
                 }
 
