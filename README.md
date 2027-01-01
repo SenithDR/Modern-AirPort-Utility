@@ -40,7 +40,8 @@ Tarmac is an open-source, clean-room replacement for Apple's AirPort Utility. It
 - **On-Demand Visual Network Layout**: Open a standalone topology window (`Cmd+L` or the sidebar footer button) displaying your upstream Internet node, wired Ethernet vs. wireless links, status badges, and AirPlay speaker names with one-click jump to the main window.
 - **Self-Contained Embedded Web UI & Custom TLS**: Launch a password-protected HTTPS Web UI directly inside the macOS `.app` bundle from Settings (default port `3232`, optional localhost-only restriction, port-conflict recovery, automatic self-signed cert, or custom PEM/PKCS#12 certificates).
 - **Optional Background Mode & Login Auto-Start**: When the embedded Web UI is enabled, keep Tarmac running in the background when the main window closes, start automatically at login (open or hidden), hide the Dock icon while in the background, enforce single-instance reopen, and toggle an optional menu bar icon.
-- **Cross-Platform Password-Protected Web UI**: Manage your devices from macOS, Linux, or Windows browsers over encrypted local HTTPS (with an explicit `--allow-http` option for reverse-proxy or localhost-only setups).
+- **Cross-Platform Password-Protected Web UI**: Manage your devices from macOS, Linux, or Windows browsers over encrypted local HTTPS (with an explicit opt-in HTTP mode for reverse-proxy or localhost-only setups).
+- **Standalone Cross-Platform Service & Docker Deployment**: Run `tarmac-service` as a zero-dependency native binary and OS background service on Linux (`systemd`), Windows (Service Control Manager), and macOS (`launchd`) with an interactive first-run setup helper, or deploy the multi-arch container image (`ghcr.io/senithdr/tarmac-service`) via Docker Compose.
 - **Clear Error Handling**: Plain-language, actionable error messages in the interface paired with automatic, secret-redacted, error-only backend logging.
 
 ## Quick Installation and Usage
@@ -48,7 +49,27 @@ Tarmac is an open-source, clean-room replacement for Apple's AirPort Utility. It
 ### Requirements
 
 - **macOS App**: macOS 26 or later on Apple Silicon (`arm64`), Swift 6.0+ / Xcode 27+.
-- **Web UI / CLI**: macOS, Linux, or Windows with Swift 6.0+ installed.
+- **Standalone Service**: Precompiled native binaries require no runtime. Building from source requires Go 1.23+.
+- **Docker**: Docker Engine / Desktop with Compose v2 (`linux/amd64` and `linux/arm64`).
+
+### Standalone Service (Linux, Windows, macOS)
+
+Run the interactive first-run setup helper to verify port availability (default `3232`), choose network exposure, set your Web UI login password, configure TLS, and optionally install the native background service:
+
+```bash
+./tarmac-service setup
+./tarmac-service service status
+```
+
+### Docker Compose
+
+Start the container with persistent volume storage. On Linux, `network_mode: host` enables automatic mDNS discovery; on macOS/Windows Docker Desktop or routed subnets, switch to bridge mode (`ports: ["3232:3232"]`) and add base stations by IP via **Configure Other**.
+
+```bash
+docker compose -f docker/compose.yaml up -d
+```
+
+If `TARMAC_WEB_PASSWORD` is omitted on first boot, Tarmac starts in locked browser setup mode and prompts the first visitor to create the Web UI password before any device management routes unlock.
 
 ### Download Prebuilt Release (macOS Apple Silicon)
 

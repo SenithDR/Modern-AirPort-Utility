@@ -1,0 +1,27 @@
+.git/
+AirPort Utility.app/
+*.app/
+Screenshots/
+build/
+.build/
+.swiftpm/
+DerivedData/
+Sources/
+Tests/
+Assets/
+Scripts/
+docs/
+specs/
+.specify/
+.agents/
+crash-report
+standalone/dist/
+*.pcap
+*.pcapng
+*.baseconfig
+*.baseparams
+*.log
+.env
+.env.*
+.DS_Store
+Thumbs.db

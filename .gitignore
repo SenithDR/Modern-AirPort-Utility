@@ -25,7 +25,11 @@ Thumbs.db
 DerivedData/
 build/
 dist/
+standalone/dist/
 out/
+*.exe
+*.test
+*.out
 node_modules/
 __pycache__/
 *.py[cod]

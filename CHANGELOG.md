@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **Cross-Platform Standalone Service & Docker Deployment (`standalone/`, `docker/`, `.github/workflows/`)**: Added `tarmac-service`, a zero-dependency Go 1.23+ (`CGO_ENABLED=0`) standalone headless service targeting Linux (`amd64`, `arm64`), Windows (`amd64`, `arm64`), and macOS (`arm64`), plus a multi-arch distroless Docker image and Compose configuration (`ghcr.io/senithdr/tarmac-service`).
+- **Interactive First-Run Setup Helper (`standalone/internal/setup/`)**: Automatically checks default port `3232` availability, prompts and re-verifies replacements (`1024-65535`), collects masked Web UI passwords (minimum 8 characters, salted `scrypt` hash), selects TLS mode (automatic self-signed, custom PEM pair, or opt-in plain HTTP with warning), preserves existing data on reconfigure, and offers native service installation.
+- **Native OS Background Service Adapters (`standalone/internal/service/`)**: Added `service install|start|stop|restart|status|uninstall` lifecycle support for Linux `systemd` (system and `--user` fallback), macOS `launchd` (`LaunchDaemons` and `LaunchAgents` fallback), and Windows Service Control Manager (SCM).
+- **Locked First-Run Browser Setup Mode & Standalone Web UI Settings (`standalone/internal/web/`, `standalone/webassets/`)**: Non-interactive deployments without a password start locked (`423 Locked` / `SETUP_REQUIRED`) until the first browser visitor creates the Web UI password (`POST /api/setup`), then lock permanently. Added a dedicated Liquid Glass **Settings** dialog in the standalone Web UI covering listening port, bind scope, TLS mode/certificate status, Web UI password updates, opt-in AES-256-GCM encrypted device password persistence (off by default, cleared immediately when disabled), and service version/status.
+- **Cross-Platform Build Script & Release Workflow (`Scripts/build-standalone.sh`, `.github/workflows/release-standalone.yml`)**: Automated cross-compilation for all 5 native targets and multi-arch `ghcr.io` Docker image publishing on tagged releases.
+
 ## [1.1.0-alpha] - 2027-01-01
 
 ### Added

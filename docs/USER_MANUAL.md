@@ -19,6 +19,7 @@ Tarmac is a native macOS Apple Silicon (`arm64`) application and self-contained 
 11. [Custom TLS Certificates](#11-custom-tls-certificates)
 12. [Background Mode and Launch at Login](#12-background-mode-and-launch-at-login)
 13. [Troubleshooting and Error Logs](#13-troubleshooting-and-error-logs)
+14. [Standalone Cross-Platform Service and Docker Deployment](#14-standalone-cross-platform-service-and-docker-deployment)
 
 ---
 
@@ -221,3 +222,43 @@ Background execution controls are available **only when the embedded Web UI is e
 - **Plain-Language Error Banners**: All errors appear in high-visibility tinted banners at the top of the window without shifting content behind the titlebar.
 - **Redacted Error-Only Logs**: Diagnostic error details are written exclusively to `~/Library/Logs/AirPortExpress/errors.jsonl` (click **Reveal in Finder** in **Tarmac Settings**). Passwords, passphrases, and private keys are always redacted. Logs automatically prune after 14 days or 10 MB.
 - **Local Network Permission**: If no base stations appear, check **System Settings > Privacy & Security > Local Network** and ensure **Tarmac** is enabled.
+
+
+---
+
+## 14. Standalone Cross-Platform Service and Docker Deployment
+
+For Linux, Windows, macOS, or headless home-server deployments without the macOS desktop app, use `tarmac-service`.
+
+### Native Binary and Interactive First-Run Setup
+1. Download the binary for your OS and architecture (`linux/amd64`, `linux/arm64`, `windows/amd64`, `windows/arm64`, or `darwin/arm64`) or build all targets with `./Scripts/build-standalone.sh`.
+2. Run the interactive setup helper:
+
+```bash
+./tarmac-service setup
+```
+
+The helper verifies whether default port `3232` is available (and prompts for another port between `1024` and `65535` if occupied), selects LAN (`0.0.0.0`) or localhost-only (`127.0.0.1`) exposure, sets and confirms your Web UI login password (minimum 8 characters, stored as a salted `scrypt` hash), configures TLS mode (automatic self-signed, custom PEM certificate/key, or opt-in plain HTTP for TLS-terminating reverse proxies), saves `config.json` with owner-only permissions, and offers to install the native background service.
+
+### Native Background Service Commands
+```bash
+tarmac-service service install   # add --user for unprivileged Linux/macOS scope
+tarmac-service service status
+tarmac-service service start
+tarmac-service service stop
+tarmac-service service restart
+tarmac-service service uninstall
+```
+
+### Standalone Web UI Settings
+Unlike the macOS desktop app (which places preferences in its native Settings window), the standalone Web UI includes a dedicated **Settings** button in the top bar. From Settings you can update the listening port, bind scope, and TLS mode, inspect the active certificate subject and expiry, change the Web UI login password, toggle **Remember base station passwords (encrypted at rest)** (off by default; disables and deletes the encrypted vault when turned off), and clear stored device passwords.
+
+### Docker and Compose Deployment
+```bash
+docker compose -f docker/compose.yaml up -d
+```
+
+- **Host networking (Linux default)**: `network_mode: host` enables automatic mDNS/Bonjour discovery of AirPort Express base stations on your local network.
+- **Bridge networking (macOS/Windows Docker Desktop or routed subnets)**: Comment out `network_mode: host` and uncomment `ports: ["3232:3232"]` in `docker/compose.yaml`. Because mDNS does not cross the container bridge, connect to base stations by IP using **Configure Other** in the Web UI.
+- **First-run password**: Set `TARMAC_WEB_PASSWORD` in `docker/compose.yaml` or omit it to use locked first-run browser setup mode. Device management routes return `423 Locked` until the first visitor sets a password.
+- **Persistent volume**: All configuration, hashed credentials, TLS certificates, optional encrypted device passwords, known devices, backups, and error logs live in `/data` (`tarmac-data:/data`).

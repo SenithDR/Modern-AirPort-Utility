@@ -1,0 +1,38 @@
+services:
+  tarmac-service:
+    image: ghcr.io/senithdr/tarmac-service:latest
+    # Uncomment to build locally instead of pulling from ghcr.io:
+    # build:
+    #   context: ..
+    #   dockerfile: docker/Dockerfile
+    container_name: tarmac-service
+    restart: unless-stopped
+
+    # Recommended on Linux: host networking allows automatic mDNS/Bonjour
+    # discovery of AirPort Express base stations on your local network.
+    network_mode: host
+
+    # Alternative for macOS/Windows Docker Desktop or routed subnets:
+    # Comment out `network_mode: host` above and uncomment `ports:` below.
+    # In bridge mode, mDNS discovery does not cross the container bridge, so
+    # add base stations by IP address using "Configure Other" in the Web UI.
+    # ports:
+    #   - "3232:3232"
+
+    environment:
+      TARMAC_DATA_DIR: /data
+      TARMAC_PORT: "3232"
+      TARMAC_BIND: "0.0.0.0"
+      TARMAC_TLS_MODE: "self-signed"
+      # Optional: pre-configure the initial Web UI login password (min 8 chars).
+      # If omitted on first boot, Tarmac starts in locked browser setup mode.
+      # TARMAC_WEB_PASSWORD: "replace-with-strong-password"
+      # Optional custom TLS certificate paths (when TARMAC_TLS_MODE=custom):
+      # TARMAC_TLS_CERT: "/data/custom.crt"
+      # TARMAC_TLS_KEY: "/data/custom.key"
+
+    volumes:
+      - tarmac-data:/data
+
+volumes:
+  tarmac-data:
