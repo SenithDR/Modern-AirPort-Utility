@@ -25,7 +25,7 @@ Interactive steps:
    - If free, offer `3232` as the default.
    - If occupied, print a plain-language conflict message, prompt for a replacement port (`1024..65535`), and re-verify until a free port is confirmed.
 2. Prompt for network exposure: LAN access (`0.0.0.0`) or localhost only (`127.0.0.1`).
-3. Prompt for Web UI login password and confirmation using masked terminal input (`golang.org/x/term`). Reject empty or mismatched entries.
+3. Prompt for Web UI login password and confirmation using masked terminal input (`golang.org/x/term`). Reject empty, shorter than 8 characters, or mismatched entries.
 4. Prompt for TLS mode:
    - Automatic self-signed certificate (default)
    - Custom PEM certificate and private key (validated as a readable matching pair before accepting)
@@ -51,7 +51,7 @@ Flags for `install`/`uninstall`/`status`: `--system` (system-wide, default when 
 - `uninstall`: Stops and removes the service registration while preserving user data in `--data-dir`.
 
 ### `tarmac-service reset-password`
-Prompts interactively (masked) for a new Web UI login password and confirmation, updates `webPasswordHash` and `webPasswordSalt` in `config.json`, and keeps all other settings intact.
+Prompts interactively (masked) for a new Web UI login password (minimum 8 characters) and confirmation, updates `webPasswordHash` and `webPasswordSalt` in `config.json`, and keeps all other settings intact.
 
 ### `tarmac-service healthcheck`
 Performs a local HTTP/HTTPS request against `/health` on the configured port (accepting the local self-signed certificate for loopback checks). Exits `0` if healthy, `1` otherwise. Designed for Docker `HEALTHCHECK`.

@@ -30,7 +30,7 @@ All non-2xx JSON responses use the consistent user-friendly format:
 |--------|------|---------|
 | `GET` | `/health` | Readiness probe returning `{"status":"ok","setupRequired":<bool>}`. Never leaks device info, credentials, or diagnostics (`FR-016`). |
 | `GET` | `/api/setup/status` | Returns `{"setupRequired":<bool>,"tlsMode":"..."}`. |
-| `POST` | `/api/setup` | Accepts `{"password":"...","confirmPassword":"..."}`. Available only when `setupRequired == true`. Validates non-empty match, stores `scrypt` hash + salt, locks setup permanently, and sets session cookie. |
+| `POST` | `/api/setup` | Accepts `{"password":"...","confirmPassword":"..."}`. Available only when `setupRequired == true`. Validates non-empty match (minimum 8 characters), stores `scrypt` hash + salt, locks setup permanently, and sets session cookie. |
 | `POST` | `/api/auth/login` | Accepts `{"password":"..."}`, sets `apx_session` cookie on success. |
 | `POST` | `/api/auth/logout` | Invalidates session and clears cookie. |
 | `GET` | `/api/auth/session` | Returns `{"authenticated":<bool>,"setupRequired":<bool>}`. |
@@ -64,6 +64,8 @@ Require valid `apx_session` cookie and `setupRequired == false`:
 
 | Method | Path | Purpose |
 |--------|------|---------|
-| `GET` | `/api/settings/service` | Returns `{"port":3232,"bindAddress":"...","tlsMode":"...","persistDevicePasswords":false,"storedDevicePasswordCount":0}`. Never returns password values or hashes. |
-| `POST` | `/api/settings/device-passwords` | Accepts `{"persistDevicePasswords":<bool>}`. When enabled, creates/unlocks `vault.enc` for future/active session device passwords. When disabled, removes `vault.enc` and `vault.key` immediately (`FR-023`). |
+| `GET` | `/api/settings/service` | Returns `{"port":3232,"bindAddress":"...","tlsMode":"...","tlsCertSubject":"...","tlsCertExpiresAt":"...","persistDevicePasswords":false,"storedDevicePasswordCount":0,"version":"...","restartRequired":false}`. Never returns password values or hashes. |
+| `POST` | `/api/settings/service` | Updates `port` (`1024..65535`), `bindAddress`, `tlsMode`, `tlsCertPath`, and `tlsKeyPath` in `config.json` (validating custom PEM certificate/key pairs before saving). Returns `{"saved":true,"restartRequired":<bool>}` for listener changes. |
+| `POST` | `/api/settings/password` | Accepts `{"currentPassword":"...","newPassword":"...","confirmPassword":"..."}`. Verifies current password, enforces minimum 8 characters and confirmation match, and updates `webPasswordHash` and `webPasswordSalt` in `config.json`. |
+| `POST` | `/api/settings/device-passwords` | Accepts `{"persistDevicePasswords":<bool>}`. Persists toggle in `config.json`. When enabled, creates/unlocks `vault.enc` for future/active session device passwords. When disabled, removes `vault.enc` and `vault.key` immediately (`FR-023`). |
 | `DELETE` | `/api/settings/device-passwords` | Immediately deletes all stored encrypted device passwords without changing the toggle setting. |
