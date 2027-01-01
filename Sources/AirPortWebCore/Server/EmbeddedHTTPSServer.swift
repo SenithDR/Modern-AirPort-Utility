@@ -239,19 +239,62 @@ public actor EmbeddedHTTPSServer: EmbeddedWebServerControlling {
             clientIP = "127.0.0.1"
         }
 
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { data, _, _, _ in
-            guard let data, !data.isEmpty, let request = parseHTTPRequest(data, clientIP: clientIP) else {
+        receiveCompleteRequest(connection: connection, buffer: Data(), clientIP: clientIP, router: router)
+    }
+
+    private static func receiveCompleteRequest(
+        connection: NWConnection,
+        buffer: Data,
+        clientIP: String,
+        router: WebRequestRouter
+    ) {
+        let maxRequestBytes = 524_288
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { chunk, _, isComplete, error in
+            var accumulated = buffer
+            if let chunk, !chunk.isEmpty {
+                accumulated.append(chunk)
+            }
+            if accumulated.count > maxRequestBytes {
                 connection.cancel()
                 return
             }
-            Task {
-                let response = await router.handle(request)
-                let bytes = serializeHTTPResponse(response)
-                connection.send(content: bytes, completion: .contentProcessed { _ in
-                    connection.cancel()
-                })
+
+            if let headerEnd = accumulated.range(of: Data("\r\n\r\n".utf8)) {
+                let expectedBody = contentLength(fromHeaderBytes: accumulated[accumulated.startIndex..<headerEnd.lowerBound])
+                let receivedBody = accumulated.count - headerEnd.upperBound
+                if receivedBody >= expectedBody || isComplete || error != nil {
+                    guard let request = parseHTTPRequest(accumulated, clientIP: clientIP) else {
+                        connection.cancel()
+                        return
+                    }
+                    Task {
+                        let response = await router.handle(request)
+                        let bytes = serializeHTTPResponse(response)
+                        connection.send(content: bytes, completion: .contentProcessed { _ in
+                            connection.cancel()
+                        })
+                    }
+                    return
+                }
+            } else if isComplete || error != nil {
+                connection.cancel()
+                return
+            }
+
+            receiveCompleteRequest(connection: connection, buffer: accumulated, clientIP: clientIP, router: router)
+        }
+    }
+
+    private static func contentLength(fromHeaderBytes data: Data.SubSequence) -> Int {
+        guard let text = String(data: data, encoding: .utf8) else { return 0 }
+        for line in text.components(separatedBy: "\r\n") {
+            let lower = line.lowercased()
+            if lower.hasPrefix("content-length:") {
+                let raw = line.dropFirst("content-length:".count).trimmingCharacters(in: .whitespaces)
+                return max(0, Int(raw) ?? 0)
             }
         }
+        return 0
     }
     #endif
 
@@ -277,7 +320,8 @@ public actor EmbeddedHTTPSServer: EmbeddedWebServerControlling {
                 0,
                 NI_NUMERICHOST
             )
-            let candidate = String(cString: hostname)
+            let utf8Bytes = hostname.prefix(while: { $0 != 0 }).map { UInt8(bitPattern: $0) }
+            let candidate = String(decoding: utf8Bytes, as: UTF8.self)
             if !candidate.isEmpty && !candidate.hasPrefix("127.") {
                 address = candidate
                 break

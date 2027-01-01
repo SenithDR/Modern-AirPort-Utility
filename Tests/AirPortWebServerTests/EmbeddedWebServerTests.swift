@@ -60,4 +60,54 @@ struct EmbeddedWebServerTests {
             Issue.record("Unexpected error: \(error)")
         }
     }
+
+    @Test("Serves PWA manifest, service worker, icon, and authenticated topology route")
+    func servesPWAAssetsAndTopology() async {
+        let auth = WebAuthManager(adminPassword: SecretValue("pwa-pass"), isHTTPS: true)
+        let station = AirPortBaseStation(
+            id: "00:11:22:33:44:55",
+            name: "Studio Express",
+            modelIdentifier: "AirPort10,115",
+            ipAddress: "10.0.1.20",
+            macAddress: "00:11:22:33:44:55",
+            firmwareVersion: "7.8.1",
+            airPlaySpeakerName: "Studio Speakers",
+            connectionPath: .ethernet
+        )
+        let router = WebRequestRouter(
+            authManager: auth,
+            safetyGuard: DefaultSafetyGuard(),
+            errorLogStore: FileErrorLogStore(),
+            initialDevices: [station]
+        )
+
+        let htmlRes = await router.handle(WebHTTPRequest(method: "GET", path: "/"))
+        #expect(htmlRes.statusCode == 200)
+        let html = String(data: htmlRes.body, encoding: .utf8) ?? ""
+        #expect(html.contains("rel=\"manifest\""))
+        #expect(html.contains("apple-mobile-web-app-capable"))
+        #expect(html.contains("color-scheme"))
+        #expect(html.contains("<dialog"))
+
+        let manifestRes = await router.handle(WebHTTPRequest(method: "GET", path: "/manifest.webmanifest"))
+        #expect(manifestRes.statusCode == 200)
+        #expect(String(data: manifestRes.body, encoding: .utf8)?.contains("\"display\": \"standalone\"") == true)
+
+        let swRes = await router.handle(WebHTTPRequest(method: "GET", path: "/sw.js"))
+        #expect(swRes.statusCode == 200)
+
+        let iconRes = await router.handle(WebHTTPRequest(method: "GET", path: "/icon.svg"))
+        #expect(iconRes.statusCode == 200)
+
+        let unauthedTopo = await router.handle(WebHTTPRequest(method: "GET", path: "/api/topology"))
+        #expect(unauthedTopo.statusCode == 401)
+
+        let loginRes = await router.handle(WebHTTPRequest(method: "POST", path: "/api/auth/login", body: Data(#"{"password":"pwa-pass"}"#.utf8)))
+        let cookiePair = String((loginRes.headers["Set-Cookie"] ?? "").split(separator: ";").first ?? "")
+        let topoRes = await router.handle(WebHTTPRequest(method: "GET", path: "/api/topology", headers: ["Cookie": cookiePair]))
+        #expect(topoRes.statusCode == 200)
+        let topoText = String(data: topoRes.body, encoding: .utf8) ?? ""
+        #expect(topoText.contains("Studio Express"))
+        #expect(topoText.contains("wiredEthernet"))
+    }
 }
