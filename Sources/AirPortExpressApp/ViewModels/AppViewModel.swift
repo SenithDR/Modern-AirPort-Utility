@@ -47,15 +47,27 @@ public final class AppViewModel {
     public var deviceLogs: [String] = []
     public var firmwareVerification: FirmwareVerificationResult?
     public var firmwareCatalog: [FirmwarePackage] = []
+    public var selectedFirmwarePackage: FirmwarePackage?
     public var isLoadingCatalog: Bool = false
+    public var isDownloadingFirmware: Bool = false
     public var catalogStatusMessage: String?
     public var pendingChangeSet: PendingChangeSet?
     public var pendingActionKind: PendingActionKind?
     public var activeError: UserFacingError?
     public var statusMessage: String?
     public var isLoading: Bool = false
+    public var loadingMessage: String?
     public var showingConfigureOther: Bool = false
-    public var backgroundMonitoringEnabled: Bool = false
+    public var showingAppSettings: Bool = false
+    public var backgroundMonitoringEnabled: Bool = false {
+        didSet { UserDefaults.standard.set(backgroundMonitoringEnabled, forKey: "com.tarmac.pref.backgroundMonitoring") }
+    }
+    public var autoConnectSavedDevices: Bool = true {
+        didSet { UserDefaults.standard.set(autoConnectSavedDevices, forKey: "com.tarmac.pref.autoConnect") }
+    }
+    public var glassySidebarEnabled: Bool = true {
+        didSet { UserDefaults.standard.set(glassySidebarEnabled, forKey: "com.tarmac.pref.glassySidebar") }
+    }
 
     public enum PendingActionKind {
         case airPlay(AirPlayConfiguration)
@@ -64,6 +76,7 @@ public final class AppViewModel {
         case rawEdit
         case restart
         case restoreDefaults
+        case flashFirmware(FirmwarePackage, FirmwareVerificationResult)
     }
 
     private let discoveryService: DiscoveryService
@@ -107,6 +120,15 @@ public final class AppViewModel {
         self.logScheduler = LogCleanupScheduler(logStore: logStore, intervalSeconds: 3600)
         self.backgroundMonitor = BackgroundMonitor(isEnabled: false)
         self.knownDeviceStore = knownDeviceStore ?? KnownDeviceStore()
+        if UserDefaults.standard.object(forKey: "com.tarmac.pref.autoConnect") != nil {
+            self.autoConnectSavedDevices = UserDefaults.standard.bool(forKey: "com.tarmac.pref.autoConnect")
+        }
+        if UserDefaults.standard.object(forKey: "com.tarmac.pref.glassySidebar") != nil {
+            self.glassySidebarEnabled = UserDefaults.standard.bool(forKey: "com.tarmac.pref.glassySidebar")
+        }
+        if UserDefaults.standard.object(forKey: "com.tarmac.pref.backgroundMonitoring") != nil {
+            self.backgroundMonitoringEnabled = UserDefaults.standard.bool(forKey: "com.tarmac.pref.backgroundMonitoring")
+        }
         if let credentialStore {
             self.credentialStore = credentialStore
         } else {
@@ -169,8 +191,37 @@ public final class AppViewModel {
         return nil
     }
 
+    public func clearAllSavedCredentials() {
+        for deviceID in knownDeviceStore.rememberedDeviceIDs() {
+            if let host = knownDeviceStore.host(forDeviceID: deviceID) {
+                try? credentialStore.delete(forDevice: host, kind: .baseStation)
+                try? credentialStore.delete(forDevice: "direct::\(host)", kind: .baseStation)
+            }
+            try? credentialStore.delete(forDevice: deviceID, kind: .baseStation)
+            knownDeviceStore.removeRememberedHost(forDeviceID: deviceID)
+        }
+        for device in devices {
+            try? credentialStore.delete(forDevice: device.id, kind: .baseStation)
+            if let mac = device.macAddress {
+                try? credentialStore.delete(forDevice: mac, kind: .baseStation)
+            }
+            try? credentialStore.delete(forDevice: device.ipAddress, kind: .baseStation)
+            try? credentialStore.delete(forDevice: "direct::\(device.ipAddress)", kind: .baseStation)
+        }
+        autoConnectAttemptedIDs.removeAll()
+        statusMessage = "Cleared all saved base station passwords from Keychain."
+    }
+
+    public func clearErrorLogs() async {
+        let logFile = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Logs/AirPortExpress/errors.jsonl")
+        try? FileManager.default.removeItem(at: logFile)
+        statusMessage = "Cleared redacted backend error logs."
+    }
+
     public func autoAuthenticateIfPossible(for station: AirPortBaseStation) async {
-        guard activeSession?.deviceId != station.id,
+        guard autoConnectSavedDevices,
+              activeSession?.deviceId != station.id,
               !autoConnectAttemptedIDs.contains(station.id),
               !isLoading,
               !isAutoConnecting else {
@@ -192,7 +243,7 @@ public final class AppViewModel {
     }
 
     private func attemptRememberedAutoConnectIfNeeded() async {
-        guard activeSession == nil, !isLoading, !isAutoConnecting else { return }
+        guard autoConnectSavedDevices, activeSession == nil, !isLoading, !isAutoConnecting else { return }
         if let selected = selectedDevice {
             await autoAuthenticateIfPossible(for: selected)
             return
@@ -290,7 +341,11 @@ public final class AppViewModel {
     public func connectDirect(host: String, password: String, rememberInKeychain: Bool) async {
         activeError = nil
         isLoading = true
-        defer { isLoading = false }
+        loadingMessage = "Connecting to base station..."
+        defer {
+            isLoading = false
+            loadingMessage = nil
+        }
 
         do {
             let station = try await discoveryService.resolveDirect(host: host, port: ACPPacket.defaultPort)
@@ -606,16 +661,151 @@ public final class AppViewModel {
         }
     }
 
+    public func selectCatalogFirmware(_ package: FirmwarePackage, for station: AirPortBaseStation) async {
+        activeError = nil
+        selectedFirmwarePackage = package
+        firmwareVerification = nil
+        isDownloadingFirmware = true
+        isLoading = true
+        loadingMessage = "Downloading and verifying firmware \(package.version)..."
+        defer {
+            isDownloadingFirmware = false
+            isLoading = false
+            loadingMessage = nil
+        }
+
+        do {
+            let downloaded = try await firmwareService.download(package: package)
+            selectedFirmwarePackage = downloaded
+            let result = try await firmwareService.verify(package: downloaded, for: station)
+            firmwareVerification = result
+            statusMessage = result.verificationSummary
+        } catch let err as UserFacingError {
+            activeError = err
+            await errorLogStore.recordError(
+                operation: "firmware.download",
+                deviceIdentifier: station.modelIdentifier,
+                error: err,
+                diagnosticDetail: err.userMessage
+            )
+        } catch {
+            let friendly = UserFacingError.firmwareVerificationFailed(reason: "Unable to download and verify the selected firmware.")
+            activeError = friendly
+            await errorLogStore.recordError(
+                operation: "firmware.download",
+                deviceIdentifier: station.modelIdentifier,
+                error: friendly,
+                diagnosticDetail: String(describing: error)
+            )
+        }
+    }
+
+    public func selectLocalFirmwareFile(url: URL, for station: AirPortBaseStation) async {
+        activeError = nil
+        isDownloadingFirmware = true
+        isLoading = true
+        loadingMessage = "Verifying local firmware file..."
+        defer {
+            isDownloadingFirmware = false
+            isLoading = false
+            loadingMessage = nil
+        }
+
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer {
+            if accessed {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        do {
+            let data = try Data(contentsOf: url)
+            let digest = ACPCrypto.sha256Hex(data)
+            let versionName = url.deletingPathExtension().lastPathComponent
+            let package = FirmwarePackage(
+                source: .localFile(url),
+                targetModelIdentifier: station.modelIdentifier,
+                version: versionName,
+                sha256Digest: digest,
+                sizeBytes: Int64(data.count),
+                rawData: data
+            )
+            selectedFirmwarePackage = package
+            let result = try await firmwareService.verify(package: package, for: station)
+            firmwareVerification = result
+            statusMessage = result.verificationSummary
+        } catch {
+            let friendly = UserFacingError.firmwareVerificationFailed(reason: "Unable to read the selected local firmware file.")
+            activeError = friendly
+            await errorLogStore.recordError(
+                operation: "firmware.local",
+                deviceIdentifier: station.modelIdentifier,
+                error: friendly,
+                diagnosticDetail: String(describing: error)
+            )
+        }
+    }
+
+    public func stageFirmwareFlash(for station: AirPortBaseStation) async {
+        guard let package = selectedFirmwarePackage,
+              let verification = firmwareVerification,
+              verification.isModelCompatible,
+              verification.isIntegrityVerified else {
+            activeError = UserFacingError.firmwareVerificationFailed(reason: "Select and verify a compatible firmware version before installing.")
+            return
+        }
+        let token: String
+        if let existingToken = verification.confirmationToken {
+            token = existingToken
+        } else {
+            token = await safetyGuard.mintToken(forDevice: station.id, action: .flashFirmware)
+        }
+        let verifiedWithToken = FirmwareVerificationResult(
+            isModelCompatible: verification.isModelCompatible,
+            isIntegrityVerified: verification.isIntegrityVerified,
+            sha256Digest: verification.sha256Digest,
+            verificationSummary: verification.verificationSummary,
+            confirmationToken: token
+        )
+        pendingActionKind = .flashFirmware(package, verifiedWithToken)
+        pendingChangeSet = PendingChangeSet(
+            deviceId: station.id,
+            baseSnapshotVersion: activeSnapshot?.snapshotVersion ?? "none",
+            diffs: [
+                ConfigurationDiffItem(
+                    section: "Firmware",
+                    fieldKey: "fwVs",
+                    fieldLabel: "Firmware Version",
+                    oldDisplayValue: station.firmwareVersion,
+                    newDisplayValue: package.version
+                )
+            ],
+            warnings: [
+                SafetyWarning(
+                    code: "FIRMWARE_FLASH_WARNING",
+                    level: .critical,
+                    title: "Do Not Disconnect Power During Firmware Install",
+                    message: "Interrupting power while installing firmware \(package.version) can permanently damage this base station."
+                )
+            ],
+            confirmationToken: token,
+            expiresAt: Date().addingTimeInterval(300)
+        )
+    }
+
     public func confirmPendingChanges() async {
         guard let changeSet = pendingChangeSet, let kind = pendingActionKind, let session = activeSession else {
             cancelPendingChanges()
             return
         }
 
+        // Dismiss confirmation sheet immediately so the main window shows the live progress spinner.
+        cancelPendingChanges()
         isLoading = true
+        loadingMessage = "Applying changes to base station..."
         defer {
             isLoading = false
-            cancelPendingChanges()
+            loadingMessage = nil
         }
 
         do {
@@ -647,11 +837,24 @@ public final class AppViewModel {
             case .rawEdit:
                 statusMessage = "Raw property edit confirmed."
             case .restart:
+                loadingMessage = "Sending restart command to base station..."
                 try await acpClient.restart(session: session, confirmationToken: changeSet.confirmationToken)
                 statusMessage = "Restart command sent to base station."
             case .restoreDefaults:
+                loadingMessage = "Sending factory reset command to base station..."
                 try await acpClient.restoreDefaults(session: session, confirmationToken: changeSet.confirmationToken)
                 statusMessage = "Factory reset command sent to base station."
+            case .flashFirmware(let package, let verification):
+                loadingMessage = "Installing verified firmware \(package.version)..."
+                try await firmwareService.flash(
+                    session: session,
+                    package: package,
+                    verification: verification,
+                    confirmationToken: changeSet.confirmationToken,
+                    progress: { _ in }
+                )
+                statusMessage = "Firmware \(package.version) verified and staged for installation."
+                return
             }
 
             if case .restart = kind {
@@ -660,6 +863,7 @@ public final class AppViewModel {
             if case .restoreDefaults = kind {
                 return
             }
+            loadingMessage = "Waiting for base station to finish applying changes..."
             var refreshedProps: [String: ACPPropertyValue]?
             for attempt in 0..<3 {
                 if attempt > 0 {

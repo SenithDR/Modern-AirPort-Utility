@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import AirPortCore
 
 public struct FirmwareMaintenanceView: View {
@@ -6,33 +7,43 @@ public struct FirmwareMaintenanceView: View {
     public let isAuthenticated: Bool
     public let verification: FirmwareVerificationResult?
     public let catalogPackages: [FirmwarePackage]
+    public let selectedPackage: FirmwarePackage?
     public let isLoadingCatalog: Bool
+    public let isDownloadingFirmware: Bool
     public let catalogStatusMessage: String?
     public let onCheckCatalog: () -> Void
-    public let onSelectLocalFile: () -> Void
+    public let onSelectCatalogPackage: (FirmwarePackage) -> Void
+    public let onSelectLocalFileURL: (URL) -> Void
     public let onFlashConfirmed: () -> Void
 
     @State private var acknowledgedBrickingRisk: Bool = false
+    @State private var showingFileImporter: Bool = false
 
     public init(
         station: AirPortBaseStation,
         isAuthenticated: Bool,
         verification: FirmwareVerificationResult?,
         catalogPackages: [FirmwarePackage] = [],
+        selectedPackage: FirmwarePackage? = nil,
         isLoadingCatalog: Bool = false,
+        isDownloadingFirmware: Bool = false,
         catalogStatusMessage: String? = nil,
         onCheckCatalog: @escaping () -> Void,
-        onSelectLocalFile: @escaping () -> Void,
+        onSelectCatalogPackage: @escaping (FirmwarePackage) -> Void,
+        onSelectLocalFileURL: @escaping (URL) -> Void,
         onFlashConfirmed: @escaping () -> Void
     ) {
         self.station = station
         self.isAuthenticated = isAuthenticated
         self.verification = verification
         self.catalogPackages = catalogPackages
+        self.selectedPackage = selectedPackage
         self.isLoadingCatalog = isLoadingCatalog
+        self.isDownloadingFirmware = isDownloadingFirmware
         self.catalogStatusMessage = catalogStatusMessage
         self.onCheckCatalog = onCheckCatalog
-        self.onSelectLocalFile = onSelectLocalFile
+        self.onSelectCatalogPackage = onSelectCatalogPackage
+        self.onSelectLocalFileURL = onSelectLocalFileURL
         self.onFlashConfirmed = onFlashConfirmed
     }
 
@@ -42,7 +53,7 @@ public struct FirmwareMaintenanceView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Firmware Maintenance")
                         .font(.title2.weight(.semibold))
-                    Text("Isolated area for firmware updates and rollbacks. Current version: \(station.firmwareVersion).")
+                    Text("Isolated area for firmware updates, reflashes, and rollbacks. Current version: \(station.firmwareVersion).")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -70,8 +81,12 @@ public struct FirmwareMaintenanceView: View {
                 GroupBox("Firmware Source") {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(spacing: 12) {
-                            Button("Select Local Firmware File...", action: onSelectLocalFile)
-                                .buttonStyle(.bordered)
+                            Button("Select Local Firmware File...") {
+                                showingFileImporter = true
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(isDownloadingFirmware)
+
                             Button {
                                 onCheckCatalog()
                             } label: {
@@ -83,7 +98,7 @@ public struct FirmwareMaintenanceView: View {
                                 }
                             }
                             .buttonStyle(.bordered)
-                            .disabled(isLoadingCatalog)
+                            .disabled(isLoadingCatalog || isDownloadingFirmware)
                             Spacer()
                         }
 
@@ -99,45 +114,86 @@ public struct FirmwareMaintenanceView: View {
                 if !catalogPackages.isEmpty {
                     GroupBox("Official Apple Firmware Catalog (\(station.modelDisplayName))") {
                         VStack(alignment: .leading, spacing: 8) {
+                            Text("Select a version below to download and verify it before installing or reflashing.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+
                             ForEach(catalogPackages) { pkg in
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        HStack(spacing: 8) {
-                                            Text("Version \(pkg.version)")
-                                                .font(.subheadline.weight(.medium))
-                                            if pkg.isNewest {
-                                                Text("Newest")
-                                                    .font(.caption2.weight(.semibold))
-                                                    .padding(.horizontal, 6)
-                                                    .padding(.vertical, 2)
-                                                    .background(.green.opacity(0.18), in: Capsule())
+                                let isSelected = selectedPackage?.id == pkg.id
+                                Button {
+                                    onSelectCatalogPackage(pkg)
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                            .font(.title3)
+                                            .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            HStack(spacing: 8) {
+                                                Text("Version \(pkg.version)")
+                                                    .font(.subheadline.weight(.medium))
+                                                    .foregroundStyle(.primary)
+                                                if pkg.isNewest {
+                                                    badge("Newest", color: .green)
+                                                }
+                                                if pkg.version == station.firmwareVersion {
+                                                    badge("Installed", color: .blue)
+                                                }
+                                                badge(actionLabel(for: pkg.version), color: .secondary)
                                             }
-                                            if pkg.version == station.firmwareVersion {
-                                                Text("Installed")
-                                                    .font(.caption2.weight(.semibold))
-                                                    .padding(.horizontal, 6)
-                                                    .padding(.vertical, 2)
-                                                    .background(.blue.opacity(0.18), in: Capsule())
+                                            Text(formattedSize(pkg.sizeBytes))
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                        }
+
+                                        Spacer()
+
+                                        if isSelected && isDownloadingFirmware {
+                                            HStack(spacing: 6) {
+                                                ProgressView()
+                                                    .controlSize(.small)
+                                                Text("Verifying...")
+                                                    .font(.caption)
+                                                    .foregroundStyle(.secondary)
                                             }
                                         }
-                                        Text(formattedSize(pkg.sizeBytes))
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
                                     }
-                                    Spacer()
+                                    .padding(10)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(
+                                        isSelected ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.03),
+                                        in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    )
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                            .stroke(isSelected ? Color.accentColor.opacity(0.55) : Color.clear, lineWidth: 1)
+                                    )
                                 }
-                                if pkg.id != catalogPackages.last?.id {
-                                    Divider()
-                                }
+                                .buttonStyle(.plain)
+                                .disabled(isDownloadingFirmware)
                             }
                         }
                         .padding(8)
                     }
                 }
 
+                if isDownloadingFirmware && catalogPackages.isEmpty {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                            .controlSize(.small)
+                        Text("Downloading and verifying firmware...")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
                 if let verification {
                     GroupBox("Verification Result") {
                         VStack(alignment: .leading, spacing: 6) {
+                            if let selectedPackage {
+                                Text("Selected Version: \(selectedPackage.version)")
+                                    .font(.subheadline.weight(.medium))
+                            }
                             Label(
                                 verification.isModelCompatible ? "Hardware model matches" : "Hardware model mismatch",
                                 systemImage: verification.isModelCompatible ? "checkmark.circle" : "xmark.circle"
@@ -162,22 +218,46 @@ public struct FirmwareMaintenanceView: View {
                 Toggle("I understand the risks and confirm a backup has been saved.", isOn: $acknowledgedBrickingRisk)
                     .font(.subheadline)
 
-                GlassEffectContainer(spacing: 12) {
-                    HStack {
-                        Spacer()
-                        Button("Install Verified Firmware", action: onFlashConfirmed)
-                            .buttonStyle(.glassProminent)
-                            .tint(.red)
-                            .disabled(
-                                !isAuthenticated ||
-                                !acknowledgedBrickingRisk ||
-                                !(verification?.isModelCompatible ?? false) ||
-                                !(verification?.isIntegrityVerified ?? false)
-                            )
-                    }
+                HStack {
+                    Spacer()
+                    Button("Install Verified Firmware", action: onFlashConfirmed)
+                        .buttonStyle(.glassProminent)
+                        .tint(.red)
+                        .disabled(
+                            !isAuthenticated ||
+                            !acknowledgedBrickingRisk ||
+                            isDownloadingFirmware ||
+                            !(verification?.isModelCompatible ?? false) ||
+                            !(verification?.isIntegrityVerified ?? false)
+                        )
                 }
             }
             .padding(24)
+        }
+        .fileImporter(
+            isPresented: $showingFileImporter,
+            allowedContentTypes: [.data, .item],
+            allowsMultipleSelection: false
+        ) { result in
+            if case let .success(urls) = result, let url = urls.first {
+                onSelectLocalFileURL(url)
+            }
+        }
+    }
+
+    private func badge(_ text: String, color: Color) -> some View {
+        Text(text)
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(color.opacity(0.18), in: Capsule())
+    }
+
+    private func actionLabel(for version: String) -> String {
+        switch version.compare(station.firmwareVersion, options: .numeric) {
+        case .orderedSame: return "Reflash"
+        case .orderedDescending: return "Update"
+        case .orderedAscending: return "Downgrade"
         }
     }
 

@@ -114,16 +114,21 @@ public struct DeviceDetailContainerView: View {
                     isAuthenticated: isAuthed,
                     verification: viewModel.firmwareVerification,
                     catalogPackages: viewModel.firmwareCatalog,
+                    selectedPackage: viewModel.selectedFirmwarePackage,
                     isLoadingCatalog: viewModel.isLoadingCatalog,
+                    isDownloadingFirmware: viewModel.isDownloadingFirmware,
                     catalogStatusMessage: viewModel.catalogStatusMessage,
                     onCheckCatalog: {
                         Task { await viewModel.checkFirmwareCatalog(for: station) }
                     },
-                    onSelectLocalFile: {
-                        viewModel.statusMessage = "Local .basebinary verification is ready via FirmwareService."
+                    onSelectCatalogPackage: { pkg in
+                        Task { await viewModel.selectCatalogFirmware(pkg, for: station) }
+                    },
+                    onSelectLocalFileURL: { url in
+                        Task { await viewModel.selectLocalFirmwareFile(url: url, for: station) }
                     },
                     onFlashConfirmed: {
-                        viewModel.statusMessage = "Firmware flash gated behind verified model and SHA-256 confirmation token."
+                        Task { await viewModel.stageFirmwareFlash(for: station) }
                     }
                 )
             }

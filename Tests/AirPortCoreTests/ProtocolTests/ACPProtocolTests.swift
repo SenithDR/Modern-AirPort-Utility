@@ -380,4 +380,54 @@ struct ACPProtocolTests {
         #expect(afterRediscovery[0].ipAddress == "10.0.1.50")
         #expect(afterRediscovery[0].airPlaySpeakerName == "Updated Speaker")
     }
+
+    @Test("FirmwareService verifies matching catalog payload and rejects mismatched model or empty file")
+    func firmwareVerificationChecksModelAndIntegrity() async throws {
+        let safety = DefaultSafetyGuard()
+        let service = DefaultFirmwareService(safetyGuard: safety)
+        let station = AirPortBaseStation(
+            id: "00:11:22:33:44:55",
+            name: "Example Base Station",
+            modelIdentifier: "AirPort10,115",
+            ipAddress: "10.0.1.50",
+            firmwareVersion: "7.8.1"
+        )
+
+        let payload = Data(repeating: 0x42, count: 2048)
+        let matchingPkg = FirmwarePackage(
+            source: .appleCatalog(version: "7.8.1"),
+            targetModelIdentifier: "AirPort10,115",
+            version: "7.8.1",
+            sha256Digest: ACPCrypto.sha256Hex(payload),
+            sizeBytes: Int64(payload.count),
+            rawData: payload
+        )
+        let ok = try await service.verify(package: matchingPkg, for: station)
+        #expect(ok.isModelCompatible == true)
+        #expect(ok.isIntegrityVerified == true)
+        #expect(ok.confirmationToken != nil)
+
+        let wrongModel = FirmwarePackage(
+            source: .appleCatalog(version: "7.8.1"),
+            targetModelIdentifier: "AirPort10,117",
+            version: "7.8.1",
+            sha256Digest: ACPCrypto.sha256Hex(payload),
+            sizeBytes: Int64(payload.count),
+            rawData: payload
+        )
+        let mismatch = try await service.verify(package: wrongModel, for: station)
+        #expect(mismatch.isModelCompatible == false)
+        #expect(mismatch.isIntegrityVerified == false)
+
+        let emptyLocal = FirmwarePackage(
+            source: .localFile(URL(fileURLWithPath: "/tmp/empty.basebinary")),
+            targetModelIdentifier: "AirPort10,115",
+            version: "empty",
+            sha256Digest: ACPCrypto.sha256Hex(Data()),
+            sizeBytes: 0,
+            rawData: Data()
+        )
+        let emptyRes = try await service.verify(package: emptyLocal, for: station)
+        #expect(emptyRes.isIntegrityVerified == false)
+    }
 }

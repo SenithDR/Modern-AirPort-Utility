@@ -3,11 +3,13 @@ import AirPortCore
 
 public struct ConfirmationSheet: View {
     public let changeSet: PendingChangeSet
+    public let isLoading: Bool
     public let onConfirm: () -> Void
     public let onCancel: () -> Void
 
-    public init(changeSet: PendingChangeSet, onConfirm: @escaping () -> Void, onCancel: @escaping () -> Void) {
+    public init(changeSet: PendingChangeSet, isLoading: Bool = false, onConfirm: @escaping () -> Void, onCancel: @escaping () -> Void) {
         self.changeSet = changeSet
+        self.isLoading = isLoading
         self.onConfirm = onConfirm
         self.onCancel = onCancel
     }
@@ -87,6 +89,7 @@ public struct ConfirmationSheet: View {
                     Button("Confirm and Apply", action: onConfirm)
                         .keyboardShortcut(.defaultAction)
                         .buttonStyle(.glassProminent)
+                        .disabled(isLoading)
                 }
             }
         }

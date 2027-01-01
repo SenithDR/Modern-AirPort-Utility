@@ -6,6 +6,7 @@ import FoundationNetworking
 
 public protocol FirmwareService: Sendable {
     func fetchCatalog(for modelIdentifier: String) async throws -> [FirmwarePackage]
+    func download(package: FirmwarePackage) async throws -> FirmwarePackage
     func verify(package: FirmwarePackage, for station: AirPortBaseStation) async throws -> FirmwareVerificationResult
     func flash(
         session: ACPSession,
@@ -90,6 +91,38 @@ public final class DefaultFirmwareService: FirmwareService, @unchecked Sendable 
         }
     }
 
+    public func download(package: FirmwarePackage) async throws -> FirmwarePackage {
+        guard let url = package.downloadURL else {
+            throw UserFacingError.firmwareVerificationFailed(reason: "This catalog entry does not include a download URL.")
+        }
+        do {
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 60
+            let (data, response) = try await URLSession.shared.data(for: request)
+            if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+                throw UserFacingError.firmwareVerificationFailed(reason: "Apple's server returned an unexpected response while downloading firmware \(package.version).")
+            }
+            guard !data.isEmpty else {
+                throw UserFacingError.firmwareVerificationFailed(reason: "The downloaded firmware file was empty.")
+            }
+            let digest = ACPCrypto.sha256Hex(data)
+            return FirmwarePackage(
+                source: package.source,
+                targetModelIdentifier: package.targetModelIdentifier,
+                version: package.version,
+                sha256Digest: digest,
+                sizeBytes: Int64(data.count),
+                downloadURL: package.downloadURL,
+                isNewest: package.isNewest,
+                rawData: data
+            )
+        } catch let err as UserFacingError {
+            throw err
+        } catch {
+            throw UserFacingError.firmwareVerificationFailed(reason: "Unable to download firmware \(package.version). Check your internet connection and try again.")
+        }
+    }
+
     public func verify(package: FirmwarePackage, for station: AirPortBaseStation) async throws -> FirmwareVerificationResult {
         let modelCompatible = package.targetModelIdentifier == station.modelIdentifier
         guard modelCompatible else {
@@ -114,6 +147,10 @@ public final class DefaultFirmwareService: FirmwareService, @unchecked Sendable 
                 (UInt32(trailing[trailing.startIndex + 2]) << 8) |
                 UInt32(trailing[trailing.startIndex + 3])
             integrityOK = Adler32.checksum(Data(body)) == stored
+        } else if case .appleCatalog = package.source {
+            integrityOK = !data.isEmpty && (package.sizeBytes <= 0 || Int64(data.count) == package.sizeBytes)
+        } else if case .localFile = package.source {
+            integrityOK = data.count >= 1024
         } else if !package.sha256Digest.isEmpty && package.sha256Digest != "catalog-lookup-required" {
             integrityOK = digest.lowercased() == package.sha256Digest.lowercased()
         }

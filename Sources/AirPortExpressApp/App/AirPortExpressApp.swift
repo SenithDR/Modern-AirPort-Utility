@@ -27,7 +27,13 @@ struct AirPortExpressApp: App {
             }
         }
         Settings {
-            AppPreferencesView(backgroundMonitoringEnabled: $viewModel.backgroundMonitoringEnabled)
+            AppPreferencesView(
+                backgroundMonitoringEnabled: $viewModel.backgroundMonitoringEnabled,
+                autoConnectSavedDevices: $viewModel.autoConnectSavedDevices,
+                glassySidebarEnabled: $viewModel.glassySidebarEnabled,
+                onClearSavedCredentials: { viewModel.clearAllSavedCredentials() },
+                onClearErrorLogs: { Task { await viewModel.clearErrorLogs() } }
+            )
         }
     }
 }
@@ -36,16 +42,37 @@ struct MainContentView: View {
     @Bindable var viewModel: AppViewModel
 
     var body: some View {
+        let authedIDs = Set(viewModel.devices.filter { viewModel.isAuthenticated(for: $0) }.map(\.id))
+
         NavigationSplitView {
             TopologyView(
                 devices: viewModel.devices,
                 selectedDeviceID: $viewModel.selectedDeviceID,
+                authenticatedDeviceIDs: authedIDs,
+                glassyStyle: viewModel.glassySidebarEnabled,
                 onConfigureOther: { viewModel.showingConfigureOther = true },
-                onRefresh: { viewModel.refreshDiscovery() }
+                onRefresh: { viewModel.refreshDiscovery() },
+                onOpenSettings: { viewModel.showingAppSettings = true }
             )
             .navigationSplitViewColumnWidth(min: 230, ideal: 260, max: 320)
         } detail: {
             VStack(spacing: 0) {
+                if viewModel.isLoading {
+                    HStack(spacing: 10) {
+                        ProgressView()
+                            .controlSize(.small)
+                        Text(viewModel.loadingMessage ?? "Working...")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .padding(.horizontal, 18)
+                    .padding(.top, 12)
+                }
+
                 if let error = viewModel.activeError {
                     ErrorBannerView(error: error) {
                         viewModel.activeError = nil
@@ -127,12 +154,23 @@ struct MainContentView: View {
                 }
             )
         }
+        .sheet(isPresented: $viewModel.showingAppSettings) {
+            AppPreferencesView(
+                backgroundMonitoringEnabled: $viewModel.backgroundMonitoringEnabled,
+                autoConnectSavedDevices: $viewModel.autoConnectSavedDevices,
+                glassySidebarEnabled: $viewModel.glassySidebarEnabled,
+                onClearSavedCredentials: { viewModel.clearAllSavedCredentials() },
+                onClearErrorLogs: { Task { await viewModel.clearErrorLogs() } },
+                onDone: { viewModel.showingAppSettings = false }
+            )
+        }
         .sheet(item: Binding(
             get: { viewModel.pendingChangeSet.map { IdentifiableChangeSet(changeSet: $0) } },
             set: { if $0 == nil { viewModel.cancelPendingChanges() } }
         )) { wrapper in
             ConfirmationSheet(
                 changeSet: wrapper.changeSet,
+                isLoading: viewModel.isLoading,
                 onConfirm: {
                     Task { await viewModel.confirmPendingChanges() }
                 },

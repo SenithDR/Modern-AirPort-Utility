@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **Selectable Firmware Versions & Local File Verification (`AirPortCore`, `AirPortExpressApp`)**: Made official catalog rows selectable with Update/Reflash/Downgrade badges, added firmware download and integrity verification, wired the local `.basebinary` file importer, and routed installation through the guarded confirmation flow.
+- **Live Operation Progress Banner (`AirPortExpressApp`)**: Added a Liquid Glass progress banner with a spinner and status text while connecting, applying changes, waiting for the base station to finish reloading, or downloading firmware.
+- **In-App Settings Section (`AirPortExpressApp`)**: Expanded `AppPreferencesView` into a full settings sheet (accessible from the sidebar gear button and `Cmd+,`) covering auto-connect, background monitoring, enhanced Liquid Glass sidebar, Keychain password clearing, error log inspection/clearing, and Web UI CLI guidance.
+- **Enhanced Liquid Glass Sidebar (`AirPortExpressApp`)**: Updated `TopologyView` to render translucent frosted device cards with `Connected` badges, a subtle material backdrop, and a bottom glass toolbar with Configure Other, Settings, and Refresh controls.
+
 ## [1.0.1-alpha] - 2027-01-01
 
 ### Fixed
