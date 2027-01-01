@@ -11,6 +11,8 @@ public struct TopologyView: View {
     public let onRefresh: () -> Void
     public let onOpenSettings: () -> Void
 
+    @State private var hoveredFooterButton: String?
+
     public init(
         devices: [AirPortBaseStation],
         selectedDeviceID: Binding<String?>,
@@ -75,40 +77,75 @@ public struct TopologyView: View {
         .navigationTitle("Tarmac")
         .safeAreaInset(edge: .bottom) {
             GlassEffectContainer(spacing: 8) {
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     Button(action: onConfigureOther) {
                         Label("Configure Other", systemImage: "plus.circle")
-                            .font(.caption.weight(.medium))
+                            .font(.system(size: 13, weight: .medium))
+                            .padding(.horizontal, 12)
+                            .frame(height: 34)
+                            .background {
+                                if hoveredFooterButton == "configure" {
+                                    Capsule().fill(Color.primary.opacity(0.12))
+                                }
+                            }
+                            .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
                     .focusEffectDisabled()
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
+                    .onHover { hovering in
+                        withAnimation(.easeInOut(duration: 0.14)) {
+                            hoveredFooterButton = hovering ? "configure" : (hoveredFooterButton == "configure" ? nil : hoveredFooterButton)
+                        }
+                    }
                     .glassEffect(.regular.interactive(), in: .capsule)
 
                     Spacer()
 
                     Button(action: onOpenSettings) {
                         Image(systemName: "gearshape")
-                            .font(.caption)
+                            .font(.system(size: 15, weight: .medium))
+                            .frame(width: 34, height: 34)
+                            .background {
+                                if hoveredFooterButton == "settings" {
+                                    Circle().fill(Color.primary.opacity(0.12))
+                                }
+                            }
+                            .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
                     .focusEffectDisabled()
-                    .padding(6)
+                    .onHover { hovering in
+                        withAnimation(.easeInOut(duration: 0.14)) {
+                            hoveredFooterButton = hovering ? "settings" : (hoveredFooterButton == "settings" ? nil : hoveredFooterButton)
+                        }
+                    }
                     .glassEffect(.regular.interactive(), in: .circle)
+                    .help("Tarmac Settings")
                     .accessibilityLabel("Tarmac Settings")
 
                     Button(action: onRefresh) {
                         Image(systemName: "arrow.clockwise")
-                            .font(.caption)
+                            .font(.system(size: 15, weight: .medium))
+                            .frame(width: 34, height: 34)
+                            .background {
+                                if hoveredFooterButton == "refresh" {
+                                    Circle().fill(Color.primary.opacity(0.12))
+                                }
+                            }
+                            .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
                     .focusEffectDisabled()
-                    .padding(6)
+                    .onHover { hovering in
+                        withAnimation(.easeInOut(duration: 0.14)) {
+                            hoveredFooterButton = hovering ? "refresh" : (hoveredFooterButton == "refresh" ? nil : hoveredFooterButton)
+                        }
+                    }
                     .glassEffect(.regular.interactive(), in: .circle)
+                    .help("Refresh device list")
                     .accessibilityLabel("Refresh device list")
                 }
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 12)
                 .padding(.vertical, 10)
             }
         }

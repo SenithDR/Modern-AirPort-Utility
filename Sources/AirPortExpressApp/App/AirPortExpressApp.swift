@@ -41,6 +41,7 @@ struct AirPortExpressApp: App {
 
 struct MainContentView: View {
     @Bindable var viewModel: AppViewModel
+    @State private var hoveredTab: DetailTab?
 
     var body: some View {
         let authedIDs = Set(viewModel.devices.filter { viewModel.isAuthenticated(for: $0) }.map(\.id))
@@ -126,23 +127,32 @@ struct MainContentView: View {
                     HStack(spacing: 2) {
                         ForEach(visibleTabs(for: viewModel.selectedDevice)) { tab in
                             let isSelected = viewModel.selectedTab == tab
+                            let isHovered = hoveredTab == tab
                             Button {
                                 viewModel.selectedTab = tab
                             } label: {
                                 Image(systemName: tab.systemImage)
-                                    .font(.system(size: 13, weight: .medium))
-                                    .frame(width: 32, height: 28)
-                                    .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+                                    .font(.system(size: 15, weight: .medium))
+                                    .frame(width: 34, height: 30)
+                                    .foregroundStyle((isSelected || isHovered) ? Color.primary : Color.secondary)
                                     .background {
                                         if isSelected {
                                             Capsule()
-                                                .fill(Color.primary.opacity(0.18))
+                                                .fill(Color.primary.opacity(0.20))
+                                        } else if isHovered {
+                                            Capsule()
+                                                .fill(Color.primary.opacity(0.10))
                                         }
                                     }
                                     .contentShape(Capsule())
                             }
                             .buttonStyle(.plain)
                             .focusEffectDisabled()
+                            .onHover { hovering in
+                                withAnimation(.easeInOut(duration: 0.14)) {
+                                    hoveredTab = hovering ? tab : (hoveredTab == tab ? nil : hoveredTab)
+                                }
+                            }
                             .help(tab.rawValue)
                             .accessibilityLabel(tab.rawValue)
                         }

@@ -6,7 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **About Section in Settings (`AirPortExpressApp`)**: Added an About Tarmac section in `AppPreferencesView` displaying the dynamic version/build number, project summary, and links to the GitHub repository and releases page.
+
 ### Fixed
+- **Button Hitboxes, Hover Feedback & Matching Control Scale (`AirPortExpressApp`)**: Expanded sidebar footer and toolbar button hitboxes to cover the full glass capsule/circle, added smooth hover highlights, and scaled icons and control heights to match the native sidebar collapse button.
 - **Button Focus Ring, Auto-Dismissing Status Banner & Toolbar Margin (`AirPortExpressApp`)**: Disabled persistent square focus rings on custom glass buttons, added smooth 6-second auto-dismissal for status notifications, and balanced trailing toolbar padding so top and right margins match evenly.
 - **Detail Pane Readability & Single Toolbar Border (`AirPortExpressApp`)**: Restored a solid window background on the main detail pane for high text contrast, tuned the behind-window sidebar vibrancy to `.sidebar` material with improved `Connected` badge contrast, and hid the redundant system toolbar background capsule behind the uniform Liquid Glass icon bar.
 - **Uniform Top Toolbar Icon Bar (`AirPortExpressApp`)**: Replaced the asymmetric segmented `Picker` in the top toolbar with a uniform custom Liquid Glass icon bar featuring equal-width buttons, symmetrical inner capsule padding on all sides, tooltips, and balanced trailing alignment.

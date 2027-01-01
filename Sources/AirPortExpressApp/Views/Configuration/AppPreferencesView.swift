@@ -97,6 +97,24 @@ public struct AppPreferencesView: View {
                             .textSelection(.enabled)
                     }
                 }
+                Section("About Tarmac") {
+                    HStack {
+                        Text("Tarmac")
+                            .fontWeight(.semibold)
+                        Spacer()
+                        Text("Version \(appVersion) (Build \(appBuild))")
+                            .foregroundStyle(.secondary)
+                    }
+                    Text("Open-source, clean-room replacement for Apple AirPort Utility built with native macOS frameworks.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    HStack(spacing: 16) {
+                        Link("GitHub Repository", destination: URL(string: "https://github.com/SenithDR/Modern-AirPort-Utility")!)
+                        Link("Releases", destination: URL(string: "https://github.com/SenithDR/Modern-AirPort-Utility/releases")!)
+                        Spacer()
+                    }
+                    .font(.caption)
+                }
             }
             .formStyle(.grouped)
 
@@ -111,7 +129,7 @@ public struct AppPreferencesView: View {
                 .padding(.bottom, 16)
             }
         }
-        .frame(width: 520, height: onDone != nil ? 480 : 420)
+        .frame(width: 520, height: onDone != nil ? 540 : 480)
         .confirmationDialog(
             "Clear all saved base station passwords?",
             isPresented: $showingClearCredentialsConfirm,
@@ -124,6 +142,14 @@ public struct AppPreferencesView: View {
         } message: {
             Text("You will need to enter the password the next time you connect to each base station.")
         }
+    }
+
+    private var appVersion: String {
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.1"
+    }
+
+    private var appBuild: String {
+        (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "2"
     }
 
     private func revealLogFolder() {
