@@ -69,8 +69,20 @@ struct MainContentView: View {
                         Spacer()
                     }
                     .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .padding(.vertical, 11)
+                    .background {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(.regularMaterial)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .fill(Color.accentColor.opacity(0.14))
+                            )
+                    }
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(Color.accentColor.opacity(0.45), lineWidth: 1)
+                    )
+                    .shadow(color: .black.opacity(0.22), radius: 8, y: 3)
                     .padding(.horizontal, 18)
                     .padding(.top, 12)
                 }
@@ -81,32 +93,51 @@ struct MainContentView: View {
                     }
                     .padding(.horizontal, 18)
                     .padding(.top, 12)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
                 }
 
                 if let status = viewModel.statusMessage, !status.isEmpty {
+                    let isSuccess = isSuccessStatus(status)
+                    let accent: Color = isSuccess ? .green : .accentColor
                     HStack(spacing: 10) {
-                        Image(systemName: "info.circle")
-                            .foregroundStyle(.secondary)
+                        Image(systemName: isSuccess ? "checkmark.circle.fill" : "info.circle.fill")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(accent)
                         Text(status)
-                            .font(.subheadline)
+                            .font(.subheadline.weight(.medium))
                             .foregroundStyle(.primary)
+                            .fixedSize(horizontal: false, vertical: true)
                         Spacer()
                         Button {
                             viewModel.statusMessage = nil
                         } label: {
                             Image(systemName: "xmark")
-                                .font(.caption)
+                                .font(.caption.weight(.semibold))
                                 .foregroundStyle(.secondary)
+                                .frame(width: 24, height: 24)
+                                .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
                         .focusEffectDisabled()
                         .accessibilityLabel("Dismiss status message")
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 11)
+                    .background {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(.regularMaterial)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .fill(accent.opacity(0.18))
+                            )
+                    }
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(accent.opacity(0.60), lineWidth: 1.2)
+                    )
+                    .shadow(color: .black.opacity(0.28), radius: 10, y: 4)
                     .padding(.horizontal, 18)
-                    .padding(.top, 10)
+                    .padding(.top, 12)
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
 
@@ -121,6 +152,7 @@ struct MainContentView: View {
                 }
             }
             .animation(.easeInOut(duration: 0.2), value: viewModel.statusMessage)
+            .animation(.easeInOut(duration: 0.2), value: viewModel.activeError?.code)
             .background(Color(nsColor: .windowBackgroundColor))
             .toolbar {
                 ToolbarItem(placement: .automatic) {
@@ -219,6 +251,12 @@ struct MainContentView: View {
     @ViewBuilder
     private func detailWorkspace(for station: AirPortBaseStation) -> some View {
         DeviceDetailContainerView(viewModel: viewModel, station: station)
+    }
+
+    private func isSuccessStatus(_ message: String) -> Bool {
+        let lower = message.lowercased()
+        let keywords = ["connected", "updated", "saved", "verified", "exported", "imported", "sent", "cleared", "removed"]
+        return keywords.contains(where: { lower.contains($0) })
     }
 
     private func visibleTabs(for station: AirPortBaseStation?) -> [DetailTab] {

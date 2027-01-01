@@ -27,16 +27,29 @@ public struct ErrorBannerView: View {
             Spacer()
             Button(action: onDismiss) {
                 Image(systemName: "xmark")
-                    .font(.caption)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 24, height: 24)
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
+            .focusEffectDisabled()
             .accessibilityLabel("Dismiss message")
         }
-        .padding(12)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(.regularMaterial)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Color.orange.opacity(0.18))
+                )
+        }
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(.orange.opacity(0.35), lineWidth: 1)
+                .stroke(Color.orange.opacity(0.65), lineWidth: 1.2)
         )
+        .shadow(color: .black.opacity(0.28), radius: 10, y: 4)
     }
 }
