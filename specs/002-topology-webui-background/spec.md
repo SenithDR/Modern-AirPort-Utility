@@ -16,6 +16,7 @@
 - Q: Which custom TLS certificate file formats should the Settings UI accept for the embedded Web UI? -> A: Option A - Support both separate PEM certificate (`.crt`/`.pem`) + private key (`.key`/`.pem`) files and PKCS#12 (`.p12`/`.pfx`) bundles with an optional import passphrase.
 - Q: How should the on-demand Network Layout view open when you click its button? -> A: Option C - Open the Network Layout in a separate standalone window that can stay open alongside the main window.
 - Q: How should the macOS Dock icon behave when Tarmac is running in the background with its main window closed or launched hidden? -> A: Option B - Always hide the Dock icon while running in the background; reopening Tarmac from Spotlight, Applications, or Finder must activate and show the already running instance rather than launching a second instance.
+- Q: When are background execution and automatic launch at login available? -> A: Only when the embedded Web UI is enabled. Disabling the embedded Web UI disables background-mode controls, stops background persistence, hides the background menu bar icon, and unregisters launch at login automatically.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -87,6 +88,7 @@ A user who relies on Tarmac's embedded Web UI or ongoing AirPort status monitori
 4. **Given** "Start automatically at login" is enabled, **When** the user chooses "Start hidden in background" versus "Open main window", **Then** subsequent automatic launches honor that visibility choice.
 5. **Given** "Show menu bar icon when running in background" is enabled, **When** Tarmac is running in the background, **Then** a clean, emoji-free macOS menu bar icon appears offering Open Tarmac, Web UI status, Copy/Open Web UI URL, Start/Stop Web UI, and Quit actions.
 6. **Given** "Show menu bar icon when running in background" is disabled and Tarmac is running hidden with no Dock icon, **When** the user launches or activates Tarmac from Spotlight, Applications, or Finder, **Then** the already running instance is brought forward and opens its main window immediately without launching a second instance or losing active background services.
+7. **Given** the embedded Web UI is disabled, **When** the user views Background Mode settings, **Then** background execution, launch-at-login, startup visibility, and background menu bar icon controls are unavailable with a clear note explaining they require the embedded Web UI; if the user later disables the embedded Web UI while those options were enabled, Tarmac stops background persistence, hides the background menu bar icon, and unregisters launch at login automatically.
 
 ---
 
@@ -99,6 +101,7 @@ A user who relies on Tarmac's embedded Web UI or ongoing AirPort status monitori
 - What happens when the app is configured to launch hidden at login with the menu bar icon disabled? Activating the app via Spotlight, Finder, or the Dock always reopens the main window and never leaves the user locked out of Settings.
 - What happens when the user enables the Network Layout with zero discovered devices or with devices reporting warnings/offline status? The upstream node remains visible with a clear empty-state message and refresh/direct-connect actions; devices with warnings display clear non-emoji status badges.
 - What happens when the user changes the Web UI port or TLS certificate while the Web UI is currently running? The app restarts the embedded Web UI cleanly on the new port/certificate and updates the displayed access URL and status, or rolls back/reports a clear error if the new configuration fails to bind.
+- What happens when the user disables the embedded Web UI while background mode and launch-at-login are enabled? Tarmac automatically turns off background mode, unregisters launch-at-login, hides the background menu bar icon, and returns to normal foreground app lifecycle.
 
 ## Requirements *(mandatory)*
 
@@ -119,13 +122,14 @@ A user who relies on Tarmac's embedded Web UI or ongoing AirPort status monitori
 - **FR-013**: When a custom PEM pair or PKCS#12 bundle is selected, the application MUST validate that the file(s) are readable, well-formed, non-expired, and cryptographically matched before activating them.
 - **FR-014**: After validating a custom certificate, the Settings UI MUST display its subject/common name and expiration date, and MUST allow reverting to the automatic self-signed certificate at any time.
 - **FR-015**: If custom certificate validation fails or a previously selected file goes missing, the application MUST show a plain-language error, preserve the last working certificate state (or fall back safely before startup), and log only redacted error details.
-- **FR-016**: The Settings screen MUST provide a "Keep running in background when window closes" option so the embedded Web UI and device monitoring continue operating after closing the main window.
-- **FR-017**: The Settings screen MUST provide a "Start automatically at login" option that registers or unregisters the app as a system login item and clearly informs the user if system permission or approval is needed.
-- **FR-018**: The Settings screen MUST allow users to choose whether automatic launch starts with the main window open or hidden in the background.
+- **FR-016**: When the embedded Web UI is enabled, the Settings screen MUST provide a "Keep running in background when window closes" option so the embedded Web UI and device monitoring continue operating after closing the main window.
+- **FR-017**: When the embedded Web UI is enabled, the Settings screen MUST provide a "Start automatically at login" option that registers or unregisters the app as a system login item and clearly informs the user if system permission or approval is needed.
+- **FR-018**: When the embedded Web UI is enabled and "Start automatically at login" is turned on, the Settings screen MUST allow users to choose whether automatic launch starts with the main window open or hidden in the background.
 - **FR-019**: The Settings screen MUST provide a toggle to show or hide a macOS menu bar icon while the application is running in the background. While running in the background with no open windows, the Dock icon MUST always remain hidden (regardless of menu bar icon visibility) and reappear whenever a window is opened.
 - **FR-020**: When enabled, the menu bar icon MUST display a professional, emoji-free menu offering quick actions to open the main window, inspect Web UI running status, copy or open the Web UI URL, start/stop the Web UI, and quit the application completely.
 - **FR-021**: Tarmac MUST run as a single instance per user session. When the main window is hidden (at login or after closing) and the menu bar icon is disabled, reopening or activating Tarmac from Spotlight, Applications, or Finder MUST activate the already running instance and restore its main window while preserving any active Web UI session, rather than launching a duplicate instance.
 - **FR-022**: All new UI views, menus, status labels, and error messages MUST remain emoji-free, professional, and plain-language, while backend logs record errors only with mandatory secret redaction (never logging Web UI passwords, base station passwords, or private key contents).
+- **FR-023**: Background execution, launch-at-login, startup window visibility, and background menu bar icon controls MUST only be available when the embedded Web UI is enabled. When the embedded Web UI is disabled, the application MUST disable those controls with an explanatory note, stop any active background persistence, hide the background menu bar icon, and unregister automatic launch at login so the app never runs in the background without an active Web UI.
 
 ### Key Entities
 
