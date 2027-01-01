@@ -1,6 +1,8 @@
 # Local reference Apple app bundle (NEVER commit)
 AirPort Utility.app/
 *.app/
+# Raw unredacted local screenshots (published redacted copies live in docs/images/)
+Screenshots/
 
 # macOS & OS artifacts
 .DS_Store

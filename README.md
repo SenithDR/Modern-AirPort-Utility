@@ -4,7 +4,29 @@ A modern, native macOS application and cross-platform Web UI for discovering, in
 
 ## Overview
 
-Tarmac is an open-source, clean-room replacement for Apple's AirPort Utility. It pairs a native Apple Silicon (ARM64) macOS interface built with modern Liquid Glass design with an optional password-protected Web UI so you can manage your AirPort hardware from macOS, Linux, Windows, or any browser on your local network.
+Tarmac is an open-source, clean-room replacement for Apple's AirPort Utility. It pairs a native Apple Silicon (ARM64) macOS interface built with modern Liquid Glass design with a self-contained, password-protected HTTPS Web UI (installable on mobile home screens) so you can manage your AirPort hardware from macOS, iOS, Android, Linux, Windows, or any browser on your local network.
+
+## At a Glance
+
+### macOS App (Native Liquid Glass)
+
+| Summary | AirPlay 2 |
+|:---:|:---:|
+| ![Tarmac macOS Summary](docs/images/macos-summary.png) | ![Tarmac macOS AirPlay](docs/images/macos-airplay.png) |
+
+| Network Layout | Firmware Maintenance |
+|:---:|:---:|
+| ![Tarmac macOS Network Layout](docs/images/macos-network-layout.png) | ![Tarmac macOS Firmware](docs/images/macos-firmware.png) |
+
+### Embedded Web UI (Desktop & Mobile PWA)
+
+![Tarmac Desktop Web UI](docs/images/web-desktop-summary.png)
+
+| Sign In | Summary | AirPlay | Network Layout |
+|:---:|:---:|:---:|:---:|
+| ![Mobile Sign In](docs/images/mobile-login.png) | ![Mobile Summary](docs/images/mobile-summary.png) | ![Mobile AirPlay](docs/images/mobile-airplay.png) | ![Mobile Network Layout](docs/images/mobile-layout.png) |
+
+> See the complete [User Manual](docs/USER_MANUAL.md) for all tabs, settings, custom TLS certificates, and background mode guides. All screenshots have personal network identifiers redacted.
 
 ## Features
 
