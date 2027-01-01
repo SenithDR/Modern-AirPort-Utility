@@ -29,7 +29,7 @@ Tarmac is a native macOS Apple Silicon (`arm64`) application and self-contained 
 - **Web UI**: Any modern desktop or mobile browser (Safari, Chrome, Firefox, Edge) on macOS, iOS, iPadOS, Linux, or Windows.
 
 ### Installing Tarmac
-1. Download the latest release zip (`Tarmac-1.0.2-alpha-macos-arm64.zip`) from the [GitHub Releases](https://github.com/SenithDR/Modern-AirPort-Utility/releases) page, or build from source with `./Scripts/bundle-macos-app.sh`.
+1. Download the latest release zip (`Tarmac-1.1.0-alpha-macos-arm64.zip`) from the [GitHub Releases](https://github.com/SenithDR/Modern-AirPort-Utility/releases) page, or build from source with `./Scripts/bundle-macos-app.sh`.
 2. Move `Tarmac.app` to `/Applications`.
 3. Because alpha builds are ad-hoc signed, remove the macOS quarantine flag once:
 
