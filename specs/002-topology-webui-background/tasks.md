@@ -20,8 +20,8 @@
 
 **Purpose**: Extract the reusable `AirPortWebCore` library target so `Tarmac.app` stays a single self-contained binary while sharing code with `AirPortWebServer` CLI and tests.
 
-- [ ] T001 Extract `Auth/`, `Routes/`, `Server/AirPortWebServer.swift`, `StaticWebUI/`, and `TLS/` from `Sources/AirPortWebServer/` into `Sources/AirPortWebCore/` and declare `AirPortWebCore` library target in `Package.swift` (added as dependency of `AirPortExpressApp`, `AirPortWebServer`, and `AirPortWebServerTests`).
-- [ ] T002 Update `Sources/AirPortWebServer/main.swift` to import `AirPortWebCore` and keep the standalone CLI executable compiling cleanly with default port `3232` support.
+- [X] T001 Extract `Auth/`, `Routes/`, `Server/AirPortWebServer.swift`, `StaticWebUI/`, and `TLS/` from `Sources/AirPortWebServer/` into `Sources/AirPortWebCore/` and declare `AirPortWebCore` library target in `Package.swift` (added as dependency of `AirPortExpressApp`, `AirPortWebServer`, and `AirPortWebServerTests`).
+- [X] T002 Update `Sources/AirPortWebServer/main.swift` to import `AirPortWebCore` and keep the standalone CLI executable compiling cleanly with default port `3232` support.
 
 ---
 
@@ -29,8 +29,8 @@
 
 **Purpose**: Shared error codes and credential storage support required by US2, US3, and US4.
 
-- [ ] T003 [P] Add Web UI and TLS `UserFacingError` factory helpers (`WEBUI_PORT_IN_USE`, `WEBUI_PASSWORD_REQUIRED`, `TLS_FILE_MISSING`, `TLS_INVALID_FORMAT`, `TLS_INVALID_PASSPHRASE`, `TLS_KEY_MISMATCH`, `TLS_CERTIFICATE_EXPIRED`) in `Sources/AirPortCore/Models/UserFacingError.swift`.
-- [ ] T004 [P] Add `.webUIAdmin` credential kind (stored under service `com.tarmac.utility.webui`) in `Sources/AirPortCore/Storage/CredentialStore.swift` without logging plaintext secrets.
+- [X] T003 [P] Add Web UI and TLS `UserFacingError` factory helpers (`WEBUI_PORT_IN_USE`, `WEBUI_PASSWORD_REQUIRED`, `TLS_FILE_MISSING`, `TLS_INVALID_FORMAT`, `TLS_INVALID_PASSPHRASE`, `TLS_KEY_MISMATCH`, `TLS_CERTIFICATE_EXPIRED`) in `Sources/AirPortCore/Models/UserFacingError.swift`.
+- [X] T004 [P] Add `.webUIAdmin` credential kind (stored under service `com.tarmac.utility.webui`) in `Sources/AirPortCore/Storage/CredentialStore.swift` without logging plaintext secrets.
 
 **Checkpoint**: Foundation ready. User stories can now be implemented independently.
 
@@ -42,11 +42,11 @@
 
 **Independent Test**: Click **Network Layout** with 0, 1, or multiple discovered devices; verify wired vs. wireless links, status badges, AirPlay names, and that clicking **Open in Main Window** selects the device and focuses the main window.
 
-- [ ] T005 [P] [US1] Create `NetworkTopologyNode`, `NetworkTopologyLink`, `TopologyHealthStatus`, `TopologyLinkMedium`, and deterministic derivation helper in `Sources/AirPortCore/Models/NetworkTopologyModels.swift`.
-- [ ] T006 [P] [US1] Add unit tests for topology derivation (wired vs. wireless, warnings, AirPlay speaker names, empty state) in `Tests/AirPortCoreTests/TopologyTests/NetworkTopologyTests.swift`.
-- [ ] T007 [US1] Implement `NetworkLayoutView` (Liquid Glass topology canvas, upstream Internet node, solid Ethernet vs. dashed wireless lines, emoji-free status badges, clickable summary popover with **Open in Main Window**, and empty state with **Refresh** / **Configure Other...**) in `Sources/AirPortExpressApp/Views/Topology/NetworkLayoutView.swift`.
-- [ ] T008 [US1] Add standalone `Window("Network Layout", id: "network-layout")` scene and `Cmd+L` menu command in `Sources/AirPortExpressApp/App/AirPortExpressApp.swift`, connecting node selection back to `AppViewModel.selectedDeviceID`.
-- [ ] T009 [US1] Add an on-demand **Network Layout** button (opening the standalone window via `@Environment(\.openWindow)`) in `Sources/AirPortExpressApp/Views/Topology/TopologyView.swift`.
+- [X] T005 [P] [US1] Create `NetworkTopologyNode`, `NetworkTopologyLink`, `TopologyHealthStatus`, `TopologyLinkMedium`, and deterministic derivation helper in `Sources/AirPortCore/Models/NetworkTopologyModels.swift`.
+- [X] T006 [P] [US1] Add unit tests for topology derivation (wired vs. wireless, warnings, AirPlay speaker names, empty state) in `Tests/AirPortCoreTests/TopologyTests/NetworkTopologyTests.swift`.
+- [X] T007 [US1] Implement `NetworkLayoutView` (Liquid Glass topology canvas, upstream Internet node, solid Ethernet vs. dashed wireless lines, emoji-free status badges, clickable summary popover with **Open in Main Window**, and empty state with **Refresh** / **Configure Other...**) in `Sources/AirPortExpressApp/Views/Topology/NetworkLayoutView.swift`.
+- [X] T008 [US1] Add standalone `Window("Network Layout", id: "network-layout")` scene and `Cmd+L` menu command in `Sources/AirPortExpressApp/App/AirPortExpressApp.swift`, connecting node selection back to `AppViewModel.selectedDeviceID`.
+- [X] T009 [US1] Add an on-demand **Network Layout** button (opening the standalone window via `@Environment(\.openWindow)`) in `Sources/AirPortExpressApp/Views/Topology/TopologyView.swift`.
 
 **Checkpoint**: User Story 1 is complete and independently testable as the MVP.
 
@@ -58,12 +58,12 @@
 
 **Independent Test**: Open Settings, set a Web UI password, start on port `3232`, open `https://<ip>:3232` in a browser; occupy port `3232`, verify clear conflict error, switch to `3233`, and verify clean startup.
 
-- [ ] T010 [P] [US2] Implement clean-room pure-Swift X.509 v3 DER self-signed certificate generator using `CryptoKit` (`P256.Signing.PrivateKey`, CN `"Tarmac Local Web UI"`, SANs for `localhost`, `127.0.0.1`, local hostname/LAN IP) in `Sources/AirPortWebCore/TLS/SelfSignedCertificateGenerator.swift`.
-- [ ] T011 [P] [US2] Add `TLSCertificateMode`, `TLSCertificateProfile`, `TLSCertificateValidationState`, and `ValidatedTLSIdentity` types plus `loadOrCreateAutomaticIdentity()` in `Sources/AirPortWebCore/TLS/TLSCertificateManager.swift` (macOS Keychain persistence under `com.tarmac.utility.webui.tls`).
-- [ ] T012 [US2] Implement `EmbeddedHTTPSServer` (`NWListener` + `NWProtocolTLS` bridging HTTP/1.1 requests to `WebRequestRouter`, port validation `1024...65535`, `EADDRINUSE` conflict mapping to `WEBUI_PORT_IN_USE`, live device sync, clean stop) in `Sources/AirPortWebCore/Server/EmbeddedHTTPSServer.swift`.
-- [ ] T013 [US2] Add `EmbeddedWebUISettings` persistence, Keychain password management, start/stop/restart lifecycle, LAN IP URL resolution, and device sync into `Sources/AirPortExpressApp/ViewModels/AppViewModel.swift`.
-- [ ] T014 [US2] Replace the CLI-only Web UI section in `Sources/AirPortExpressApp/Views/Configuration/AppPreferencesView.swift` with live embedded Web UI controls: Enable toggle, Start/Stop button, live status badge, Port field (default `3232`), **Restrict access to this Mac only** toggle, Password input/update, and Copy/Open URL buttons.
-- [ ] T015 [P] [US2] Add unit tests for HTTP request parsing, port range validation, missing password guard, and `EADDRINUSE` conflict reporting in `Tests/AirPortWebServerTests/EmbeddedWebServerTests.swift`.
+- [X] T010 [P] [US2] Implement clean-room pure-Swift X.509 v3 DER self-signed certificate generator using `CryptoKit` (`P256.Signing.PrivateKey`, CN `"Tarmac Local Web UI"`, SANs for `localhost`, `127.0.0.1`, local hostname/LAN IP) in `Sources/AirPortWebCore/TLS/SelfSignedCertificateGenerator.swift`.
+- [X] T011 [P] [US2] Add `TLSCertificateMode`, `TLSCertificateProfile`, `TLSCertificateValidationState`, and `ValidatedTLSIdentity` types plus `loadOrCreateAutomaticIdentity()` in `Sources/AirPortWebCore/TLS/TLSCertificateManager.swift` (macOS Keychain persistence under `com.tarmac.utility.webui.tls`).
+- [X] T012 [US2] Implement `EmbeddedHTTPSServer` (`NWListener` + `NWProtocolTLS` bridging HTTP/1.1 requests to `WebRequestRouter`, port validation `1024...65535`, `EADDRINUSE` conflict mapping to `WEBUI_PORT_IN_USE`, live device sync, clean stop) in `Sources/AirPortWebCore/Server/EmbeddedHTTPSServer.swift`.
+- [X] T013 [US2] Add `EmbeddedWebUISettings` persistence, Keychain password management, start/stop/restart lifecycle, LAN IP URL resolution, and device sync into `Sources/AirPortExpressApp/ViewModels/AppViewModel.swift`.
+- [X] T014 [US2] Replace the CLI-only Web UI section in `Sources/AirPortExpressApp/Views/Configuration/AppPreferencesView.swift` with live embedded Web UI controls: Enable toggle, Start/Stop button, live status badge, Port field (default `3232`), **Restrict access to this Mac only** toggle, Password input/update, and Copy/Open URL buttons.
+- [X] T015 [P] [US2] Add unit tests for HTTP request parsing, port range validation, missing password guard, and `EADDRINUSE` conflict reporting in `Tests/AirPortWebServerTests/EmbeddedWebServerTests.swift`.
 
 **Checkpoint**: User Story 2 runs completely self-contained inside `Tarmac.app` with no external helpers.
 
@@ -75,10 +75,10 @@
 
 **Independent Test**: Reject a mismatched/corrupted PEM pair and wrong-passphrase PKCS#12 with clear errors while preserving the active cert; activate a valid PEM pair and PKCS#12 bundle and confirm metadata display and clean revert to automatic self-signed.
 
-- [ ] T016 [US3] Implement `validatePEMPair(certificateURL:privateKeyURL:)` and `validatePKCS12(bundleURL:passphrase:)` (checking readability, format, key match, expiration, subject summary, and never logging private keys or passphrases) in `Sources/AirPortWebCore/TLS/TLSCertificateManager.swift`.
-- [ ] T017 [P] [US3] Add unit tests covering valid PEM/PKCS#12 acceptance, mismatched key rejection, malformed file rejection, wrong passphrase rejection, expired cert rejection, and secret redaction in `Tests/AirPortWebServerTests/TLSCertificateManagerTests.swift`.
-- [ ] T018 [US3] Wire custom TLS profile persistence, validation, safe fallback on missing/invalid files, redacted error logging, and revert-to-automatic reload in `Sources/AirPortExpressApp/ViewModels/AppViewModel.swift`.
-- [ ] T019 [US3] Add TLS Certificate picker UI (Automatic Self-Signed / Custom PEM Pair / Custom PKCS#12 Bundle, native `NSOpenPanel` selectors, optional passphrase field, subject/CN + expiration metadata display, validation status, and **Revert to Automatic** button) in `Sources/AirPortExpressApp/Views/Configuration/AppPreferencesView.swift`.
+- [X] T016 [US3] Implement `validatePEMPair(certificateURL:privateKeyURL:)` and `validatePKCS12(bundleURL:passphrase:)` (checking readability, format, key match, expiration, subject summary, and never logging private keys or passphrases) in `Sources/AirPortWebCore/TLS/TLSCertificateManager.swift`.
+- [X] T017 [P] [US3] Add unit tests covering valid PEM/PKCS#12 acceptance, mismatched key rejection, malformed file rejection, wrong passphrase rejection, expired cert rejection, and secret redaction in `Tests/AirPortWebServerTests/TLSCertificateManagerTests.swift`.
+- [X] T018 [US3] Wire custom TLS profile persistence, validation, safe fallback on missing/invalid files, redacted error logging, and revert-to-automatic reload in `Sources/AirPortExpressApp/ViewModels/AppViewModel.swift`.
+- [X] T019 [US3] Add TLS Certificate picker UI (Automatic Self-Signed / Custom PEM Pair / Custom PKCS#12 Bundle, native `NSOpenPanel` selectors, optional passphrase field, subject/CN + expiration metadata display, validation status, and **Revert to Automatic** button) in `Sources/AirPortExpressApp/Views/Configuration/AppPreferencesView.swift`.
 
 **Checkpoint**: User Story 3 validates and activates custom PEM and PKCS#12 certificates cleanly.
 
@@ -90,11 +90,11 @@
 
 **Independent Test**: Verify background/login controls are disabled when Web UI is off; enable Web UI + background + hidden login + menu bar icon; close window and confirm Dock hides while Web UI stays reachable; turn off menu bar icon, reopen from Spotlight, and confirm the existing single instance restores its main window; disable Web UI and confirm background state cleans up and login item unregisters.
 
-- [ ] T020 [US4] Implement `BackgroundRuntimeController` (`@MainActor`, `NSApplicationDelegate`) handling `SMAppService.mainApp` register/unregister and approval status, `applicationShouldTerminateAfterLastWindowClosed`, `.accessory`/`.regular` Dock icon hiding, `DistributedNotificationCenter` single-instance reopen (`com.tarmac.utility.reopenMainWindow`), startup hidden visibility, and optional emoji-free `NSStatusItem` menu (status, Open Tarmac, Copy/Open URL, Start/Stop Web UI, Quit) in `Sources/AirPortExpressApp/App/BackgroundRuntimeController.swift`.
-- [ ] T021 [US4] Attach `BackgroundRuntimeController` via `@NSApplicationDelegateAdaptor` in `Sources/AirPortExpressApp/App/AirPortExpressApp.swift` and coordinate window restoration and startup visibility.
-- [ ] T022 [US4] Add `BackgroundRuntimeSettings` persistence and strict `FR-023` Web UI gating (turning off `webUIEnabled` disables background mode, hides menu bar icon, and calls `SMAppService.mainApp.unregister()`) in `Sources/AirPortExpressApp/ViewModels/AppViewModel.swift`.
-- [ ] T023 [US4] Add the **Background Mode and Startup** section (Keep running in background, Start automatically at login, Startup visibility picker, Show menu bar icon in background toggle, disabled with explanatory note when Web UI is off, plus login approval status message) in `Sources/AirPortExpressApp/Views/Configuration/AppPreferencesView.swift`.
-- [ ] T024 [P] [US4] Add unit tests verifying `BackgroundRuntimeSettings` gating invariant (`FR-023`: disabling Web UI clears background persistence and login-item state) in `Tests/AirPortCoreTests/SafetyTests/SafetyGuardTests.swift` or a dedicated `Tests/AirPortCoreTests/RuntimeTests/BackgroundRuntimeSettingsTests.swift`.
+- [X] T020 [US4] Implement `BackgroundRuntimeController` (`@MainActor`, `NSApplicationDelegate`) handling `SMAppService.mainApp` register/unregister and approval status, `applicationShouldTerminateAfterLastWindowClosed`, `.accessory`/`.regular` Dock icon hiding, `DistributedNotificationCenter` single-instance reopen (`com.tarmac.utility.reopenMainWindow`), startup hidden visibility, and optional emoji-free `NSStatusItem` menu (status, Open Tarmac, Copy/Open URL, Start/Stop Web UI, Quit) in `Sources/AirPortExpressApp/App/BackgroundRuntimeController.swift`.
+- [X] T021 [US4] Attach `BackgroundRuntimeController` via `@NSApplicationDelegateAdaptor` in `Sources/AirPortExpressApp/App/AirPortExpressApp.swift` and coordinate window restoration and startup visibility.
+- [X] T022 [US4] Add `BackgroundRuntimeSettings` persistence and strict `FR-023` Web UI gating (turning off `webUIEnabled` disables background mode, hides menu bar icon, and calls `SMAppService.mainApp.unregister()`) in `Sources/AirPortExpressApp/ViewModels/AppViewModel.swift`.
+- [X] T023 [US4] Add the **Background Mode and Startup** section (Keep running in background, Start automatically at login, Startup visibility picker, Show menu bar icon in background toggle, disabled with explanatory note when Web UI is off, plus login approval status message) in `Sources/AirPortExpressApp/Views/Configuration/AppPreferencesView.swift`.
+- [X] T024 [P] [US4] Add unit tests verifying `BackgroundRuntimeSettings` gating invariant (`FR-023`: disabling Web UI clears background persistence and login-item state) in `Tests/AirPortCoreTests/SafetyTests/SafetyGuardTests.swift` or a dedicated `Tests/AirPortCoreTests/RuntimeTests/BackgroundRuntimeSettingsTests.swift`.
 
 **Checkpoint**: All 4 user stories are complete and independently verified.
 
@@ -104,9 +104,9 @@
 
 **Purpose**: Final documentation, build/bundle verification, security/hygiene audit, and git push.
 
-- [ ] T025 [P] Update `CHANGELOG.md` and `README.md` with Network Layout window, Embedded Web UI (default port `3232`), custom TLS certificate options, and gated Background Mode documentation (zero personal info, zero emojis, zero em-dashes).
-- [ ] T026 Run `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test` and `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer ./Scripts/bundle-macos-app.sh`; verify no private frameworks are linked and no separate `AirPortWebServer` helper exists inside `build/Tarmac.app/Contents/`.
-- [ ] T027 Run hygiene check (zero emojis, zero em-dashes, zero personal info/secrets), commit all feature changes, and push to `origin/main`.
+- [X] T025 [P] Update `CHANGELOG.md` and `README.md` with Network Layout window, Embedded Web UI (default port `3232`), custom TLS certificate options, and gated Background Mode documentation (zero personal info, zero emojis, zero em-dashes).
+- [X] T026 Run `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test` and `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer ./Scripts/bundle-macos-app.sh`; verify no private frameworks are linked and no separate `AirPortWebServer` helper exists inside `build/Tarmac.app/Contents/`.
+- [X] T027 Run hygiene check (zero emojis, zero em-dashes, zero personal info/secrets), commit all feature changes, and push to `origin/main`.
 
 ---
 

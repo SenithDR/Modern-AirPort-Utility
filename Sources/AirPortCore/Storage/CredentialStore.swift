@@ -6,6 +6,10 @@ public enum CredentialKind: String, Sendable, Codable {
     case webUIAdmin
 }
 
+public extension CredentialKind {
+    static let webUIAccountID = "local-webui-admin"
+}
+
 public protocol CredentialStore: Sendable {
     func save(password: SecretValue, forDevice deviceId: String, kind: CredentialKind) throws
     func load(forDevice deviceId: String, kind: CredentialKind) throws -> SecretValue?

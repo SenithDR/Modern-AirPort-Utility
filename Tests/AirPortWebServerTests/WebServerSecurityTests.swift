@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 @testable import AirPortCore
-@testable import AirPortWebServer
+@testable import AirPortWebCore
 
 @Suite("WebServer Security Tests")
 struct WebServerSecurityTests {

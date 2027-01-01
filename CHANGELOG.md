@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **Standalone Network Layout Window (`AirPortCore`, `AirPortExpressApp`)**: Added an on-demand visual topology diagram (`Window` scene opened from the sidebar footer or `Cmd+L`) displaying the upstream Internet node, solid Ethernet vs. dashed wireless links, emoji-free status badges, AirPlay speaker names, click popovers with **Open in Main Window**, and empty-state actions.
+- **Self-Contained Embedded HTTPS Web UI (`AirPortWebCore`, `AirPortExpressApp`)**: Extracted shared Web UI logic into the `AirPortWebCore` library target so `Tarmac.app` runs a password-protected HTTPS server directly in-process with zero external helper binaries. Defaults to port `3232` on all local interfaces (`0.0.0.0`) with an optional localhost-only (`127.0.0.1`) toggle, live status, copy/open URL actions, and clear `EADDRINUSE` port-conflict reporting.
+- **Custom TLS Certificate Selection (`AirPortWebCore`, `AirPortExpressApp`)**: Added a clean-room `CryptoKit` self-signed X.509 v3 certificate generator plus Settings UI pickers for custom PEM certificate/key pairs (`.crt`/`.pem` + `.key`/`.pem`) and PKCS#12 bundles (`.p12`/`.pfx` with optional import passphrase), with cryptographic matching/expiration validation, subject and expiry metadata display, safe error fallback, and one-click revert to automatic.
+- **Gated Background Mode, Launch at Login, Single Instance & Menu Bar (`AirPortCore`, `AirPortExpressApp`)**: Added **Background Mode and Startup** settings (strictly gated on the embedded Web UI being enabled) supporting background persistence when the main window closes, `SMAppService.mainApp` login registration, open vs. hidden startup visibility, automatic Dock icon hiding in background mode, single-instance reopen from Spotlight/Applications/Finder, and an optional emoji-free menu bar status item.
+
 ## [1.0.2-alpha] - 2027-01-01
 
 ### Added

@@ -92,6 +92,10 @@ public actor WebRequestRouter {
         snapshotVersions[deviceId] = version
     }
 
+    public func updateDevices(_ newDevices: [AirPortBaseStation]) {
+        self.devices = newDevices
+    }
+
     public func handle(_ request: WebHTTPRequest) async -> WebHTTPResponse {
         let cleanPath = request.path.split(separator: "?", maxSplits: 1).first.map(String.init) ?? request.path
 

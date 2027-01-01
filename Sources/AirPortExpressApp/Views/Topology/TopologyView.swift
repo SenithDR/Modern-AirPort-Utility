@@ -11,6 +11,7 @@ public struct TopologyView: View {
     public let onRefresh: () -> Void
     public let onOpenSettings: () -> Void
 
+    @Environment(\.openWindow) private var openWindow
     @State private var hoveredFooterButton: String?
 
     public init(
@@ -124,6 +125,30 @@ public struct TopologyView: View {
                     .glassEffect(.regular.interactive(), in: .circle)
                     .help("Tarmac Settings")
                     .accessibilityLabel("Tarmac Settings")
+
+                    Button {
+                        openWindow(id: "network-layout")
+                    } label: {
+                        Image(systemName: "point.3.connected.trianglepath.dotted")
+                            .font(.system(size: 14, weight: .medium))
+                            .frame(width: 34, height: 34)
+                            .background {
+                                if hoveredFooterButton == "layout" {
+                                    Circle().fill(Color.primary.opacity(0.12))
+                                }
+                            }
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .focusEffectDisabled()
+                    .onHover { hovering in
+                        withAnimation(.easeInOut(duration: 0.14)) {
+                            hoveredFooterButton = hovering ? "layout" : (hoveredFooterButton == "layout" ? nil : hoveredFooterButton)
+                        }
+                    }
+                    .glassEffect(.regular.interactive(), in: .circle)
+                    .help("Network Layout (Cmd+L)")
+                    .accessibilityLabel("Network Layout")
 
                     Button(action: onRefresh) {
                         Image(systemName: "arrow.clockwise")

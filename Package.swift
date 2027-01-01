@@ -9,6 +9,7 @@ let package = Package(
     ],
     products: [
         .library(name: "AirPortCore", targets: ["AirPortCore"]),
+        .library(name: "AirPortWebCore", targets: ["AirPortWebCore"]),
         .executable(name: "Tarmac", targets: ["AirPortExpressApp"]),
         .executable(name: "AirPortWebServer", targets: ["AirPortWebServer"]),
         .executable(name: "AirPortCLI", targets: ["AirPortCLI"])
@@ -18,14 +19,19 @@ let package = Package(
             name: "AirPortCore",
             path: "Sources/AirPortCore"
         ),
+        .target(
+            name: "AirPortWebCore",
+            dependencies: ["AirPortCore"],
+            path: "Sources/AirPortWebCore"
+        ),
         .executableTarget(
             name: "AirPortExpressApp",
-            dependencies: ["AirPortCore"],
+            dependencies: ["AirPortCore", "AirPortWebCore"],
             path: "Sources/AirPortExpressApp"
         ),
         .executableTarget(
             name: "AirPortWebServer",
-            dependencies: ["AirPortCore"],
+            dependencies: ["AirPortCore", "AirPortWebCore"],
             path: "Sources/AirPortWebServer"
         ),
         .executableTarget(
@@ -40,7 +46,7 @@ let package = Package(
         ),
         .testTarget(
             name: "AirPortWebServerTests",
-            dependencies: ["AirPortCore", "AirPortWebServer"],
+            dependencies: ["AirPortCore", "AirPortWebCore", "AirPortWebServer"],
             path: "Tests/AirPortWebServerTests"
         )
     ]

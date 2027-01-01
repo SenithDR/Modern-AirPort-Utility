@@ -114,6 +114,70 @@ public struct UserFacingError: Error, Sendable, Equatable, Codable {
         )
     }
 
+    public static func webUIPortInUse(port: UInt16) -> UserFacingError {
+        UserFacingError(
+            code: "WEBUI_PORT_IN_USE",
+            userTitle: "Web UI Port Already in Use",
+            userMessage: "Port \(port) is currently used by another app or service.",
+            nextStep: "Choose another port between 1024 and 65535 in Settings and try starting the Web UI again."
+        )
+    }
+
+    public static func webUIPasswordRequired() -> UserFacingError {
+        UserFacingError(
+            code: "WEBUI_PASSWORD_REQUIRED",
+            userTitle: "Web UI Password Required",
+            userMessage: "Set an access password before starting the embedded Web UI.",
+            nextStep: "Enter and save a Web UI password in Settings, then enable the server."
+        )
+    }
+
+    public static func tlsFileMissing(path: String) -> UserFacingError {
+        let name = URL(fileURLWithPath: path).lastPathComponent
+        return UserFacingError(
+            code: "TLS_FILE_MISSING",
+            userTitle: "Certificate File Missing",
+            userMessage: "The selected TLS file (\(name)) could not be found or read.",
+            nextStep: "Select a valid certificate file or revert to the automatic self-signed certificate."
+        )
+    }
+
+    public static func tlsInvalidFormat(reason: String) -> UserFacingError {
+        UserFacingError(
+            code: "TLS_INVALID_FORMAT",
+            userTitle: "Invalid TLS Certificate",
+            userMessage: reason,
+            nextStep: "Provide a valid PEM certificate/key pair or PKCS#12 (.p12/.pfx) bundle, or revert to the automatic certificate."
+        )
+    }
+
+    public static func tlsInvalidPassphrase() -> UserFacingError {
+        UserFacingError(
+            code: "TLS_INVALID_PASSPHRASE",
+            userTitle: "Incorrect Certificate Passphrase",
+            userMessage: "The passphrase for the selected PKCS#12 certificate bundle was not accepted.",
+            nextStep: "Verify the import passphrase and try again."
+        )
+    }
+
+    public static func tlsKeyMismatch() -> UserFacingError {
+        UserFacingError(
+            code: "TLS_KEY_MISMATCH",
+            userTitle: "Certificate and Key Do Not Match",
+            userMessage: "The selected private key does not match the selected TLS certificate.",
+            nextStep: "Choose the matching private key for this certificate and try again."
+        )
+    }
+
+    public static func tlsCertificateExpired(expiredOn: String) -> UserFacingError {
+        UserFacingError(
+            code: "TLS_CERTIFICATE_EXPIRED",
+            userTitle: "TLS Certificate Expired",
+            userMessage: "The selected TLS certificate expired on \(expiredOn).",
+            nextStep: "Select a current certificate or revert to the automatic self-signed certificate."
+        )
+    }
+
     public static func unexpected(operation: String) -> UserFacingError {
         UserFacingError(
             code: "UNEXPECTED_ERROR",

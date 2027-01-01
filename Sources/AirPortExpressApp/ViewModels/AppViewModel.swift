@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import AirPortCore
+import AirPortWebCore
 
 public enum DetailTab: String, CaseIterable, Identifiable {
     case summary = "Summary"
@@ -33,7 +34,14 @@ public enum DetailTab: String, CaseIterable, Identifiable {
 @MainActor
 @Observable
 public final class AppViewModel {
-    public var devices: [AirPortBaseStation] = []
+    public var devices: [AirPortBaseStation] = [] {
+        didSet {
+            let currentDevices = devices
+            Task {
+                await embeddedWebServer.updateDevices(currentDevices)
+            }
+        }
+    }
     public var selectedDeviceID: String?
     public var selectedTab: DetailTab = .summary
     public var activeSession: ACPSession?
@@ -83,6 +91,56 @@ public final class AppViewModel {
     public var glassySidebarEnabled: Bool = true {
         didSet { UserDefaults.standard.set(glassySidebarEnabled, forKey: "com.tarmac.pref.glassySidebar") }
     }
+
+    // Embedded Web UI settings (default port 3232, binds 0.0.0.0 by default)
+    public var webUIEnabled: Bool = false {
+        didSet {
+            UserDefaults.standard.set(webUIEnabled, forKey: "com.tarmac.webui.enabled")
+            if !webUIEnabled {
+                // FR-023: disabling Web UI automatically disables background mode and login auto-start.
+                backgroundSettings.applyWebUIGating(webUIEnabled: false)
+                persistBackgroundSettings()
+                loginItemStatusMessage = BackgroundRuntimeController.shared?.syncLoginItemRegistration(enabled: false)
+                BackgroundRuntimeController.shared?.syncRuntimeState()
+                Task { await stopEmbeddedWebUI() }
+            } else {
+                BackgroundRuntimeController.shared?.syncRuntimeState()
+            }
+        }
+    }
+    public var webUIPort: UInt16 = EmbeddedHTTPSServer.defaultPort {
+        didSet { UserDefaults.standard.set(Int(webUIPort), forKey: "com.tarmac.webui.port") }
+    }
+    public var webUILocalhostOnly: Bool = false {
+        didSet { UserDefaults.standard.set(webUILocalhostOnly, forKey: "com.tarmac.webui.localhostOnly") }
+    }
+    public var webUIHasPassword: Bool = false
+    public var webUIRunningURL: URL?
+    public var webUIIsStarting: Bool = false
+    public var webUIStatusError: String?
+
+    // Custom TLS certificate profile
+    public var tlsProfile: TLSCertificateProfile = .automatic {
+        didSet {
+            if let data = try? JSONEncoder().encode(tlsProfile) {
+                UserDefaults.standard.set(data, forKey: "com.tarmac.webui.tlsProfile")
+            }
+        }
+    }
+    public var tlsStatusError: String?
+
+    // Background runtime settings (gated on webUIEnabled per FR-023)
+    public var backgroundSettings: BackgroundRuntimeSettings = BackgroundRuntimeSettings() {
+        didSet {
+            persistBackgroundSettings()
+            BackgroundRuntimeController.shared?.syncRuntimeState()
+        }
+    }
+    public var loginItemStatusMessage: String?
+
+    private let embeddedWebServer = EmbeddedHTTPSServer()
+    private let tlsCertManager: TLSCertificateManaging = DefaultTLSCertificateManager()
+    private var lastPKCS12Passphrase: SecretValue?
 
     public enum PendingActionKind {
         case airPlay(AirPlayConfiguration)
@@ -154,6 +212,229 @@ public final class AppViewModel {
             self.credentialStore = InMemoryCredentialStore()
             #endif
         }
+
+        // Load persisted Web UI, TLS, and Background Mode settings.
+        if UserDefaults.standard.object(forKey: "com.tarmac.webui.enabled") != nil {
+            self.webUIEnabled = UserDefaults.standard.bool(forKey: "com.tarmac.webui.enabled")
+        }
+        let savedPort = UserDefaults.standard.integer(forKey: "com.tarmac.webui.port")
+        if savedPort >= 1024 && savedPort <= 65535 {
+            self.webUIPort = UInt16(savedPort)
+        }
+        if UserDefaults.standard.object(forKey: "com.tarmac.webui.localhostOnly") != nil {
+            self.webUILocalhostOnly = UserDefaults.standard.bool(forKey: "com.tarmac.webui.localhostOnly")
+        }
+        if let data = UserDefaults.standard.data(forKey: "com.tarmac.webui.tlsProfile"),
+           let decoded = try? JSONDecoder().decode(TLSCertificateProfile.self, from: data) {
+            self.tlsProfile = decoded
+        }
+        if let data = UserDefaults.standard.data(forKey: "com.tarmac.bg.settings"),
+           var decoded = try? JSONDecoder().decode(BackgroundRuntimeSettings.self, from: data) {
+            decoded.applyWebUIGating(webUIEnabled: self.webUIEnabled)
+            self.backgroundSettings = decoded
+        }
+        if let savedWebPW = try? self.credentialStore.load(forDevice: CredentialKind.webUIAccountID, kind: .webUIAdmin),
+           !savedWebPW.isEmpty {
+            self.webUIHasPassword = true
+        }
+        if self.webUIEnabled && self.webUIHasPassword {
+            Task { @MainActor [weak self] in
+                await self?.startEmbeddedWebUI()
+            }
+        }
+    }
+
+    private func persistBackgroundSettings() {
+        if let data = try? JSONEncoder().encode(backgroundSettings) {
+            UserDefaults.standard.set(data, forKey: "com.tarmac.bg.settings")
+        }
+    }
+
+    public func saveWebUIPassword(_ password: String) {
+        let trimmed = password
+        guard !trimmed.isEmpty else {
+            webUIStatusError = "Enter a non-empty password to protect the embedded Web UI."
+            return
+        }
+        do {
+            try credentialStore.save(password: SecretValue(trimmed), forDevice: CredentialKind.webUIAccountID, kind: .webUIAdmin)
+            webUIHasPassword = true
+            webUIStatusError = nil
+            statusMessage = "Web UI access password saved to Keychain."
+        } catch {
+            webUIStatusError = "Unable to save the Web UI password to Keychain."
+        }
+    }
+
+    public func startEmbeddedWebUI() async {
+        webUIStatusError = nil
+        guard let password = try? credentialStore.load(forDevice: CredentialKind.webUIAccountID, kind: .webUIAdmin),
+              !password.isEmpty else {
+            webUIHasPassword = false
+            webUIStatusError = UserFacingError.webUIPasswordRequired().userMessage
+            return
+        }
+        webUIHasPassword = true
+        webUIIsStarting = true
+        defer { webUIIsStarting = false }
+
+        do {
+            try EmbeddedHTTPSServer.validatePort(webUIPort)
+            let bindHost = webUILocalhostOnly ? "127.0.0.1" : "0.0.0.0"
+            let url = try await embeddedWebServer.start(
+                bindHost: bindHost,
+                port: webUIPort,
+                adminPassword: password,
+                tlsProfile: tlsProfile,
+                pkcs12Passphrase: lastPKCS12Passphrase,
+                devices: devices
+            )
+            webUIRunningURL = url
+            if tlsProfile.mode == .automaticSelfSigned {
+                if let autoIdentity = try? tlsCertManager.loadOrCreateAutomaticIdentity() {
+                    tlsProfile = TLSCertificateProfile(
+                        mode: .automaticSelfSigned,
+                        subjectSummary: autoIdentity.subjectSummary,
+                        expiresAt: autoIdentity.expiresAt,
+                        validationState: .valid
+                    )
+                }
+            }
+            if !webUIEnabled {
+                webUIEnabled = true
+            }
+            BackgroundRuntimeController.shared?.syncRuntimeState()
+            statusMessage = "Embedded Web UI running at \(url.absoluteString)."
+        } catch let err as UserFacingError {
+            webUIRunningURL = nil
+            webUIStatusError = "\(err.userMessage) \(err.nextStep)"
+            await errorLogStore.recordError(
+                operation: "webui.start",
+                deviceIdentifier: "localhost:\(webUIPort)",
+                error: err,
+                diagnosticDetail: err.code
+            )
+            BackgroundRuntimeController.shared?.syncRuntimeState()
+        } catch {
+            webUIRunningURL = nil
+            let friendly = UserFacingError.unexpected(operation: "starting the embedded Web UI")
+            webUIStatusError = friendly.userMessage
+            await errorLogStore.recordError(
+                operation: "webui.start",
+                deviceIdentifier: "localhost:\(webUIPort)",
+                error: friendly,
+                diagnosticDetail: String(describing: error)
+            )
+            BackgroundRuntimeController.shared?.syncRuntimeState()
+        }
+    }
+
+    public func stopEmbeddedWebUI() async {
+        await embeddedWebServer.stop()
+        webUIRunningURL = nil
+        BackgroundRuntimeController.shared?.syncRuntimeState()
+    }
+
+    public func restartEmbeddedWebUIIfRunning() async {
+        guard webUIRunningURL != nil else { return }
+        await startEmbeddedWebUI()
+    }
+
+    public func applyCustomPEMCertificate(certURL: URL, keyURL: URL) async {
+        tlsStatusError = nil
+        do {
+            let validated = try tlsCertManager.validatePEMPair(certificateURL: certURL, privateKeyURL: keyURL)
+            tlsProfile = TLSCertificateProfile(
+                mode: .customPEM,
+                certificatePath: certURL.path,
+                privateKeyPath: keyURL.path,
+                subjectSummary: validated.subjectSummary,
+                expiresAt: validated.expiresAt,
+                validationState: .valid
+            )
+            lastPKCS12Passphrase = nil
+            statusMessage = "Custom PEM certificate verified and activated."
+            await restartEmbeddedWebUIIfRunning()
+        } catch let err as UserFacingError {
+            tlsStatusError = "\(err.userMessage) \(err.nextStep)"
+            await errorLogStore.recordError(
+                operation: "webui.tls.pem",
+                deviceIdentifier: "local-webui",
+                error: err,
+                diagnosticDetail: err.code
+            )
+        } catch {
+            let friendly = UserFacingError.tlsInvalidFormat(reason: "Unable to validate the selected PEM certificate and key.")
+            tlsStatusError = friendly.userMessage
+            await errorLogStore.recordError(
+                operation: "webui.tls.pem",
+                deviceIdentifier: "local-webui",
+                error: friendly,
+                diagnosticDetail: "PEM validation error"
+            )
+        }
+    }
+
+    public func applyCustomPKCS12Certificate(bundleURL: URL, passphrase: String) async {
+        tlsStatusError = nil
+        let secret = passphrase.isEmpty ? nil : SecretValue(passphrase)
+        do {
+            let validated = try tlsCertManager.validatePKCS12(bundleURL: bundleURL, passphrase: secret)
+            tlsProfile = TLSCertificateProfile(
+                mode: .customPKCS12,
+                pkcs12Path: bundleURL.path,
+                subjectSummary: validated.subjectSummary,
+                expiresAt: validated.expiresAt,
+                validationState: .valid
+            )
+            lastPKCS12Passphrase = secret
+            statusMessage = "Custom PKCS#12 certificate verified and activated."
+            await restartEmbeddedWebUIIfRunning()
+        } catch let err as UserFacingError {
+            tlsStatusError = "\(err.userMessage) \(err.nextStep)"
+            await errorLogStore.recordError(
+                operation: "webui.tls.pkcs12",
+                deviceIdentifier: "local-webui",
+                error: err,
+                diagnosticDetail: err.code
+            )
+        } catch {
+            let friendly = UserFacingError.tlsInvalidFormat(reason: "Unable to validate the selected PKCS#12 bundle.")
+            tlsStatusError = friendly.userMessage
+            await errorLogStore.recordError(
+                operation: "webui.tls.pkcs12",
+                deviceIdentifier: "local-webui",
+                error: friendly,
+                diagnosticDetail: "PKCS12 validation error"
+            )
+        }
+    }
+
+    public func revertToAutomaticTLSCertificate() async {
+        tlsStatusError = nil
+        lastPKCS12Passphrase = nil
+        if let auto = try? tlsCertManager.loadOrCreateAutomaticIdentity() {
+            tlsProfile = TLSCertificateProfile(
+                mode: .automaticSelfSigned,
+                subjectSummary: auto.subjectSummary,
+                expiresAt: auto.expiresAt,
+                validationState: .valid
+            )
+        } else {
+            tlsProfile = .automatic
+        }
+        statusMessage = "Reverted to automatic self-signed TLS certificate."
+        await restartEmbeddedWebUIIfRunning()
+    }
+
+    public func setLaunchAtLogin(_ enabled: Bool) {
+        guard webUIEnabled else {
+            backgroundSettings.applyWebUIGating(webUIEnabled: false)
+            loginItemStatusMessage = BackgroundRuntimeController.shared?.syncLoginItemRegistration(enabled: false)
+            return
+        }
+        backgroundSettings.launchAtLogin = enabled
+        loginItemStatusMessage = BackgroundRuntimeController.shared?.syncLoginItemRegistration(enabled: enabled)
     }
 
     public var selectedDevice: AirPortBaseStation? {

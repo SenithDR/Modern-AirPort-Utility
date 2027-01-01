@@ -3,14 +3,18 @@ import AirPortCore
 
 @main
 struct AirPortExpressApp: App {
+    @NSApplicationDelegateAdaptor(BackgroundRuntimeController.self) private var backgroundController
     @State private var viewModel = AppViewModel()
 
     var body: some Scene {
-        WindowGroup("Tarmac") {
+        WindowGroup("Tarmac", id: "main") {
             MainContentView(viewModel: viewModel)
                 .frame(minWidth: 920, minHeight: 620)
                 .containerBackground(.thinMaterial, for: .window)
                 .task {
+                    backgroundController.viewModel = viewModel
+                    backgroundController.syncRuntimeState()
+                    backgroundController.applyInitialLaunchVisibilityIfNeeded()
                     viewModel.startDiscovery()
                 }
         }
@@ -21,14 +25,39 @@ struct AirPortExpressApp: App {
                 }
                 .keyboardShortcut("o", modifiers: [.command, .shift])
 
+                Button("Network Layout") {
+                    openNetworkLayoutWindow()
+                }
+                .keyboardShortcut("l", modifiers: [.command])
+
                 Button("Refresh Devices") {
                     viewModel.refreshDiscovery()
                 }
                 .keyboardShortcut("r", modifiers: [.command])
             }
         }
+
+        Window("Network Layout", id: "network-layout") {
+            let authedIDs = Set(viewModel.devices.filter { viewModel.isAuthenticated(for: $0) }.map(\.id))
+            NetworkLayoutView(
+                devices: viewModel.devices,
+                authenticatedDeviceIDs: authedIDs,
+                onSelectInMainWindow: { station in
+                    viewModel.selectedDeviceID = station.id
+                    backgroundController.showMainWindow()
+                },
+                onRefresh: { viewModel.refreshDiscovery() },
+                onConfigureOther: {
+                    backgroundController.showMainWindow()
+                    viewModel.showingConfigureOther = true
+                }
+            )
+            .frame(minWidth: 680, minHeight: 460)
+        }
+
         Settings {
             AppPreferencesView(
+                viewModel: viewModel,
                 backgroundMonitoringEnabled: $viewModel.backgroundMonitoringEnabled,
                 autoConnectSavedDevices: $viewModel.autoConnectSavedDevices,
                 glassySidebarEnabled: $viewModel.glassySidebarEnabled,
@@ -37,9 +66,19 @@ struct AirPortExpressApp: App {
             )
         }
     }
+
+    @MainActor
+    private func openNetworkLayoutWindow() {
+        NotificationCenter.default.post(name: .openNetworkLayoutWindow, object: nil)
+    }
+}
+
+private extension Notification.Name {
+    static let openNetworkLayoutWindow = Notification.Name("com.tarmac.utility.openNetworkLayout")
 }
 
 struct MainContentView: View {
+    @Environment(\.openWindow) private var openWindow
     @Bindable var viewModel: AppViewModel
     @State private var hoveredTab: DetailTab?
 
@@ -122,6 +161,14 @@ struct MainContentView: View {
                 await viewModel.autoAuthenticateIfPossible(for: station)
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .openNetworkLayoutWindow)) { _ in
+            openWindow(id: "network-layout")
+        }
+        .onAppear {
+            BackgroundRuntimeController.shared?.openMainWindowAction = {
+                openWindow(id: "main")
+            }
+        }
         .sheet(isPresented: $viewModel.showingConfigureOther) {
             let selected = viewModel.selectedDevice
             let saved = viewModel.savedPassword(for: selected)?.unsafeRawValue ?? ""
@@ -142,6 +189,7 @@ struct MainContentView: View {
         }
         .sheet(isPresented: $viewModel.showingAppSettings) {
             AppPreferencesView(
+                viewModel: viewModel,
                 backgroundMonitoringEnabled: $viewModel.backgroundMonitoringEnabled,
                 autoConnectSavedDevices: $viewModel.autoConnectSavedDevices,
                 glassySidebarEnabled: $viewModel.glassySidebarEnabled,
