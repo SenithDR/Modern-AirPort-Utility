@@ -119,14 +119,32 @@ struct MainContentView: View {
             }
             .toolbar {
                 ToolbarItemGroup(placement: .automatic) {
-                    Picker("Section", selection: $viewModel.selectedTab) {
+                    HStack(spacing: 2) {
                         ForEach(visibleTabs(for: viewModel.selectedDevice)) { tab in
-                            Label(tab.rawValue, systemImage: tab.systemImage)
-                                .tag(tab)
+                            let isSelected = viewModel.selectedTab == tab
+                            Button {
+                                viewModel.selectedTab = tab
+                            } label: {
+                                Image(systemName: tab.systemImage)
+                                    .font(.system(size: 13, weight: .medium))
+                                    .frame(width: 32, height: 28)
+                                    .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+                                    .background {
+                                        if isSelected {
+                                            Capsule()
+                                                .fill(Color.primary.opacity(0.18))
+                                        }
+                                    }
+                                    .contentShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .help(tab.rawValue)
+                            .accessibilityLabel(tab.rawValue)
                         }
                     }
-                    .pickerStyle(.segmented)
-                    .fixedSize()
+                    .padding(3)
+                    .glassEffect(.regular, in: .capsule)
+                    .padding(.trailing, 6)
                     .disabled(viewModel.selectedDevice == nil)
                 }
             }
