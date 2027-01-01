@@ -8,6 +8,15 @@
 
 **Input**: User description: "1. Add a network layout display similar to the official app (on-demand button). 2. macOS app can launch an embedded self-contained Web UI on port 3232 by default with port selection if occupied, configurable in GUI Settings. 3. Allow selecting custom TLS certificates in the UI. 4. Allow running as a background process with auto-start at login, choice to launch with window open or hidden, and toggle for showing a macOS menu bar icon while running in the background."
 
+## Clarifications
+
+### Session 2027-01-01
+
+- Q: Which network interfaces should the embedded Web UI listen on by default when enabled? -> A: Option A - Listen on all local network interfaces (`0.0.0.0`) by default over HTTPS, with an optional Settings toggle to restrict access to this Mac only (`127.0.0.1`).
+- Q: Which custom TLS certificate file formats should the Settings UI accept for the embedded Web UI? -> A: Option A - Support both separate PEM certificate (`.crt`/`.pem`) + private key (`.key`/`.pem`) files and PKCS#12 (`.p12`/`.pfx`) bundles with an optional import passphrase.
+- Q: How should the on-demand Network Layout view open when you click its button? -> A: Option C - Open the Network Layout in a separate standalone window that can stay open alongside the main window.
+- Q: How should the macOS Dock icon behave when Tarmac is running in the background with its main window closed or launched hidden? -> A: Option A - Hide the Dock icon while running in the background when the menu bar icon is enabled; keep the Dock icon visible if the menu bar icon is disabled.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - On-Demand Visual Network Layout (Priority: P1)
@@ -20,7 +29,7 @@ A user wants to see a clear visual diagram of their AirPort network topology sim
 
 **Acceptance Scenarios**:
 
-1. **Given** one or more AirPort base stations are discovered, **When** the user clicks the "Network Layout" button, **Then** an on-demand visual topology view opens displaying the upstream/Internet node connected to each base station with status indicators, device name, model label, and AirPlay speaker name (when available).
+1. **Given** one or more AirPort base stations are discovered, **When** the user clicks the "Network Layout" button, **Then** a separate standalone Network Layout window opens (which can stay open alongside the main window) displaying the upstream/Internet node connected to each base station with status indicators, device name, model label, and AirPlay speaker name (when available).
 2. **Given** a base station is connected over wired Ethernet versus wireless, **When** rendered in the Network Layout, **Then** the connecting line and label clearly distinguish wired Ethernet links from wireless links.
 3. **Given** the user clicks a device node in the Network Layout, **When** the node is selected, **Then** the user can view a concise status summary and open that device's configuration view directly.
 4. **Given** no base stations are currently discovered, **When** the user opens the Network Layout, **Then** the view shows the upstream/Internet node alongside a clear, helpful message and a quick action to refresh discovery or connect by IP address.
@@ -95,25 +104,25 @@ A user who relies on Tarmac's embedded Web UI or ongoing AirPort status monitori
 
 ### Functional Requirements
 
-- **FR-001**: The macOS application MUST provide an on-demand "Network Layout" button that opens a visual topology diagram without replacing the default sidebar list view.
+- **FR-001**: The macOS application MUST provide an on-demand "Network Layout" button that opens a visual topology diagram in a separate standalone window that can stay open alongside the main window without replacing the default sidebar list view.
 - **FR-002**: The Network Layout MUST display an upstream/Internet node connected to each discovered AirPort base station, distinguishing wired Ethernet links from wireless links with clear visual styling and labels.
 - **FR-003**: Each base station node in the Network Layout MUST display the device name, model label, AirPlay speaker name (when available), and current status (online, warning, or offline) without using emojis.
-- **FR-004**: Selecting a device node in the Network Layout MUST display concise connection details and provide a direct action to open that device's configuration workspace.
+- **FR-004**: Selecting a device node in the Network Layout MUST display concise connection details and provide a direct action to select and focus that device's configuration workspace in the main window.
 - **FR-005**: The Network Layout MUST handle empty discovery states gracefully with refresh and direct IP connection actions.
 - **FR-006**: The macOS application MUST embed the Web UI server and its web assets directly inside the single self-contained `.app` bundle, requiring no external binaries, sidecar executables, or command-line tools to launch.
-- **FR-007**: The Settings screen MUST provide full controls for the embedded Web UI: enable/disable toggle, start/stop status indicator, listening port field, password setup/change input, and actions to copy or open the local access URL.
+- **FR-007**: The Settings screen MUST provide full controls for the embedded Web UI: enable/disable toggle, start/stop status indicator, listening port field, optional toggle to restrict access to this Mac only (`127.0.0.1`, defaulting to all local network interfaces `0.0.0.0` over HTTPS), password setup/change input, and actions to copy or open the local access URL.
 - **FR-008**: The embedded Web UI MUST default to port `3232`.
 - **FR-009**: If the configured port (including default `3232`) is already in use or invalid, the application MUST display a clear, actionable conflict message and allow the user to select an alternate port in the range `1024-65535`.
 - **FR-010**: The embedded Web UI MUST require a configured access password stored securely in the system credential store before it can start accepting connections.
 - **FR-011**: The embedded Web UI MUST serve traffic over HTTPS by default using an automatically generated local self-signed certificate when no custom certificate is selected.
-- **FR-012**: The Web UI Settings section MUST allow users to choose between the automatic self-signed certificate and custom TLS certificate files selected through standard file dialogs.
-- **FR-013**: When a custom certificate and private key pair are selected, the application MUST validate that both files are readable, well-formed, unencrypted/supported, non-expired, and cryptographically matched before activating them.
+- **FR-012**: The Web UI Settings section MUST allow users to choose between the automatic self-signed certificate and custom TLS certificates in either PEM pair format (`.crt`/`.pem` certificate + `.key`/`.pem` private key) or PKCS#12 bundle format (`.p12`/`.pfx` with an optional import passphrase), selected through standard file dialogs.
+- **FR-013**: When a custom PEM pair or PKCS#12 bundle is selected, the application MUST validate that the file(s) are readable, well-formed, non-expired, and cryptographically matched before activating them.
 - **FR-014**: After validating a custom certificate, the Settings UI MUST display its subject/common name and expiration date, and MUST allow reverting to the automatic self-signed certificate at any time.
 - **FR-015**: If custom certificate validation fails or a previously selected file goes missing, the application MUST show a plain-language error, preserve the last working certificate state (or fall back safely before startup), and log only redacted error details.
 - **FR-016**: The Settings screen MUST provide a "Keep running in background when window closes" option so the embedded Web UI and device monitoring continue operating after closing the main window.
 - **FR-017**: The Settings screen MUST provide a "Start automatically at login" option that registers or unregisters the app as a system login item and clearly informs the user if system permission or approval is needed.
 - **FR-018**: The Settings screen MUST allow users to choose whether automatic launch starts with the main window open or hidden in the background.
-- **FR-019**: The Settings screen MUST provide a toggle to show or hide a macOS menu bar icon while the application is running in the background.
+- **FR-019**: The Settings screen MUST provide a toggle to show or hide a macOS menu bar icon while the application is running in the background. When running in the background with the menu bar icon enabled, the Dock icon MUST hide automatically (and reappear when a window is opened); when the menu bar icon is disabled, the Dock icon MUST remain visible so the user always has an easy way to reopen the main window.
 - **FR-020**: When enabled, the menu bar icon MUST display a professional, emoji-free menu offering quick actions to open the main window, inspect Web UI running status, copy or open the Web UI URL, start/stop the Web UI, and quit the application completely.
 - **FR-021**: When the main window is hidden (at login or after closing) and the menu bar icon is disabled, reopening or activating the application MUST reliably restore the main window while preserving any active Web UI session.
 - **FR-022**: All new UI views, menus, status labels, and error messages MUST remain emoji-free, professional, and plain-language, while backend logs record errors only with mandatory secret redaction (never logging Web UI passwords, base station passwords, or private key contents).
@@ -140,8 +149,8 @@ A user who relies on Tarmac's embedded Web UI or ongoing AirPort status monitori
 
 ## Assumptions
 
-- The embedded Web UI binds to local network interfaces on HTTPS by default so phones, tablets, and computers on the same LAN can connect securely once they enter the configured Web UI password.
-- Custom TLS certificates use standard PEM-encoded certificate (`.crt` / `.pem` / `.cer`) and unencrypted PEM private key (`.key` / `.pem`) files; encrypted passphrase-protected private keys can be rejected with clear guidance to provide an unencrypted key file protected by OS file permissions.
+- The embedded Web UI binds to all local network interfaces (`0.0.0.0`) on HTTPS by default so phones, tablets, and computers on the same LAN can connect securely once they enter the configured Web UI password; users can opt into restricting access to this Mac only (`127.0.0.1`) in Settings.
+- Custom TLS certificates accept both separate PEM-encoded certificate (`.crt`/`.pem`/`.cer`) + private key (`.key`/`.pem`) files and PKCS#12 (`.p12`/`.pfx`) bundles with an optional import passphrase; passphrase-protected PKCS#12 import passphrases are never written to logs.
 - The macOS app's existing single-process Web UI capabilities (authentication, rate limiting, AirPort configuration API, and static frontend assets) are reused and bundled inside the `.app` rather than duplicating server logic.
 - Reopening the app via Finder, Spotlight, or the Dock always surfaces the main window even if the app launched hidden in the background with the menu bar icon disabled.
 - Login item registration is scoped to the current user session on macOS and handles standard OS approval flows gracefully.
