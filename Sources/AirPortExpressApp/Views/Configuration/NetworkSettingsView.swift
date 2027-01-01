@@ -64,11 +64,7 @@ public struct NetworkSettingsView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             DetailFooterBar {
                 Spacer()
-                Button("Review Changes", action: onReviewChanges)
-                    .buttonStyle(.glassProminent)
-                    .focusEffectDisabled()
-                    .frame(height: 34)
-                    .disabled(!isAuthenticated)
+                DetailFooterButton(title: "Review Changes", isDisabled: !isAuthenticated, action: onReviewChanges)
             }
         }
     }

@@ -23,6 +23,54 @@ public struct DetailFooterBar<Content: View>: View {
     }
 }
 
+public struct DetailFooterButton: View {
+    public let title: String
+    public let isDestructive: Bool
+    public let isDisabled: Bool
+    public let action: () -> Void
+
+    @State private var isHovered: Bool = false
+
+    public init(
+        title: String,
+        isDestructive: Bool = false,
+        isDisabled: Bool = false,
+        action: @escaping () -> Void
+    ) {
+        self.title = title
+        self.isDestructive = isDestructive
+        self.isDisabled = isDisabled
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 13, weight: .medium))
+                .lineLimit(1)
+                .foregroundStyle(isDestructive && !isDisabled ? Color.red : Color.primary)
+                .padding(.horizontal, 14)
+                .frame(height: 34)
+                .background {
+                    if isHovered && !isDisabled {
+                        Capsule().fill((isDestructive ? Color.red : Color.primary).opacity(0.12))
+                    }
+                }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .onHover { hovering in
+            withAnimation(.easeInOut(duration: 0.14)) {
+                isHovered = hovering
+            }
+        }
+        .glassEffect(.regular.interactive(), in: .capsule)
+        .opacity(isDisabled ? 0.45 : 1.0)
+        .disabled(isDisabled)
+    }
+}
+
 public struct MaintenanceActionsView: View {
     public let isAuthenticated: Bool
     public let onExportBackup: (BackupFormat) -> Void
@@ -63,10 +111,10 @@ public struct MaintenanceActionsView: View {
                 }
                 .font(.system(size: 13, weight: .medium))
                 .lineLimit(1)
-                .padding(.horizontal, 12)
+                .padding(.horizontal, 14)
                 .frame(height: 34)
                 .background {
-                    if hoveredControl == "export" {
+                    if hoveredControl == "export" && isAuthenticated {
                         Capsule().fill(Color.primary.opacity(0.12))
                     }
                 }
@@ -83,47 +131,16 @@ public struct MaintenanceActionsView: View {
                 }
             }
             .glassEffect(.regular.interactive(), in: .capsule)
+            .opacity(isAuthenticated ? 1.0 : 0.45)
             .disabled(!isAuthenticated)
 
-            footerButton(title: "Import Backup...", id: "import", action: onImportBackup)
+            DetailFooterButton(title: "Import Backup...", isDisabled: !isAuthenticated, action: onImportBackup)
 
             Spacer()
 
-            footerButton(title: "Restart Base Station", id: "restart", action: onRestart)
+            DetailFooterButton(title: "Restart Base Station", isDisabled: !isAuthenticated, action: onRestart)
 
-            footerButton(title: "Restore Defaults", id: "restore", isDestructive: true, action: onRestoreDefaults)
+            DetailFooterButton(title: "Restore Defaults", isDestructive: true, isDisabled: !isAuthenticated, action: onRestoreDefaults)
         }
-    }
-
-    @ViewBuilder
-    private func footerButton(
-        title: String,
-        id: String,
-        isDestructive: Bool = false,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 13, weight: .medium))
-                .lineLimit(1)
-                .foregroundStyle(isDestructive && isAuthenticated ? Color.red : Color.primary)
-                .padding(.horizontal, 12)
-                .frame(height: 34)
-                .background {
-                    if hoveredControl == id {
-                        Capsule().fill((isDestructive ? Color.red : Color.primary).opacity(0.12))
-                    }
-                }
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .focusEffectDisabled()
-        .onHover { hovering in
-            withAnimation(.easeInOut(duration: 0.14)) {
-                hoveredControl = hovering ? id : (hoveredControl == id ? nil : hoveredControl)
-            }
-        }
-        .glassEffect(.regular.interactive(), in: .capsule)
-        .disabled(!isAuthenticated)
     }
 }

@@ -71,7 +71,7 @@ public struct BaseStationSettingsView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             DetailFooterBar {
                 Spacer()
-                Button("Review Changes") {
+                DetailFooterButton(title: "Review Changes", isDisabled: !isAuthenticated) {
                     validationError = nil
                     if !newPasswordText.isEmpty && newPasswordText != verifyPassword {
                         validationError = "The base station passwords do not match."
@@ -80,10 +80,6 @@ public struct BaseStationSettingsView: View {
                     config.newPassword = newPasswordText.isEmpty ? nil : SecretValue(newPasswordText)
                     onReviewChanges()
                 }
-                .buttonStyle(.glassProminent)
-                .focusEffectDisabled()
-                .frame(height: 34)
-                .disabled(!isAuthenticated)
             }
         }
     }

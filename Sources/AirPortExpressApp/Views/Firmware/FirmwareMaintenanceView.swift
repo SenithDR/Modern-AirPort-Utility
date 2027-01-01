@@ -223,18 +223,16 @@ public struct FirmwareMaintenanceView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             DetailFooterBar {
                 Spacer()
-                Button("Install Verified Firmware", action: onFlashConfirmed)
-                    .buttonStyle(.glassProminent)
-                    .tint(.red)
-                    .focusEffectDisabled()
-                    .frame(height: 34)
-                    .disabled(
-                        !isAuthenticated ||
+                DetailFooterButton(
+                    title: "Install Verified Firmware",
+                    isDestructive: true,
+                    isDisabled: !isAuthenticated ||
                         !acknowledgedBrickingRisk ||
                         isDownloadingFirmware ||
                         !(verification?.isModelCompatible ?? false) ||
-                        !(verification?.isIntegrityVerified ?? false)
-                    )
+                        !(verification?.isIntegrityVerified ?? false),
+                    action: onFlashConfirmed
+                )
             }
         }
     }

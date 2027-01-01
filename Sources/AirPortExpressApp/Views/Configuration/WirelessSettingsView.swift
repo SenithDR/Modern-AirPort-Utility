@@ -74,14 +74,10 @@ public struct WirelessSettingsView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             DetailFooterBar {
                 Spacer()
-                Button("Review Changes") {
+                DetailFooterButton(title: "Review Changes", isDisabled: !isAuthenticated) {
                     config.passphrase = passphraseText.isEmpty ? nil : SecretValue(passphraseText)
                     onReviewChanges()
                 }
-                .buttonStyle(.glassProminent)
-                .focusEffectDisabled()
-                .frame(height: 34)
-                .disabled(!isAuthenticated)
             }
         }
     }

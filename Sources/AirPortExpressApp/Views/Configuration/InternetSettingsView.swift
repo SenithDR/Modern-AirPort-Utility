@@ -66,14 +66,10 @@ public struct InternetSettingsView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             DetailFooterBar {
                 Spacer()
-                Button("Review Changes") {
+                DetailFooterButton(title: "Review Changes", isDisabled: !isAuthenticated) {
                     config.dnsServers = dnsText.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
                     onReviewChanges()
                 }
-                .buttonStyle(.glassProminent)
-                .focusEffectDisabled()
-                .frame(height: 34)
-                .disabled(!isAuthenticated)
             }
         }
         .onAppear {

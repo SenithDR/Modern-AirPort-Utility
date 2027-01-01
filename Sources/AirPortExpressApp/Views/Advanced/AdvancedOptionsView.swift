@@ -212,16 +212,12 @@ public struct AdvancedOptionsView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             DetailFooterBar {
                 Spacer()
-                Button("Review Advanced Changes") {
+                DetailFooterButton(title: "Review Advanced Changes", isDisabled: !isAuthenticated) {
                     if !snmpCommunityText.isEmpty {
                         config.snmp.communityString = SecretValue(snmpCommunityText)
                     }
                     onReviewChanges()
                 }
-                .buttonStyle(.glassProminent)
-                .focusEffectDisabled()
-                .frame(height: 34)
-                .disabled(!isAuthenticated)
             }
         }
     }
