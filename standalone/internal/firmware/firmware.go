@@ -130,6 +130,34 @@ func FetchCatalog(ctx context.Context, modelIdentifier string) ([]Package, error
 	return ParseCatalogXML(body, modelIdentifier), nil
 }
 
+// Download fetches a firmware binary from downloadURL (capped at 16 MB).
+func Download(ctx context.Context, downloadURL string) ([]byte, error) {
+	if strings.TrimSpace(downloadURL) == "" {
+		return nil, fmt.Errorf("this catalog entry does not include a download URL")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, downloadURL, nil)
+	if err != nil {
+		return nil, fmt.Errorf("invalid firmware download URL")
+	}
+	client := &http.Client{Timeout: 60 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("unable to download firmware from Apple's server")
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return nil, fmt.Errorf("Apple's server returned status %d while downloading firmware", resp.StatusCode)
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 16*1024*1024))
+	if err != nil {
+		return nil, fmt.Errorf("failed while reading downloaded firmware data")
+	}
+	if len(data) == 0 {
+		return nil, fmt.Errorf("the downloaded firmware file was empty")
+	}
+	return data, nil
+}
+
 // ParseCatalogXML extracts Package entries matching modelIdentifier's product ID from version.xml.
 func ParseCatalogXML(xmlData []byte, modelIdentifier string) []Package {
 	targetPID := ProductID(modelIdentifier)

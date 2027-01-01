@@ -1,6 +1,7 @@
 package web
 
 import (
+	"bufio"
 	"context"
 	"crypto/tls"
 	"encoding/json"
@@ -8,6 +9,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -65,7 +67,7 @@ func (s *Server) CertMetadata() tlsutil.CertMetadata {
 }
 
 // PrepareListener binds the configured address/port and initializes TLS if enabled.
-// Returns an error wrapping ErrPortInUse when the port is already bound.
+// When TLS is enabled, plaintext HTTP requests on the same port automatically receive a 301 redirect to HTTPS.
 var ErrPortInUse = errors.New("port already in use")
 
 func (s *Server) PrepareListener() (net.Listener, error) {
@@ -87,6 +89,7 @@ func (s *Server) PrepareListener() (net.Listener, error) {
 		tlsCfg = &tls.Config{
 			MinVersion:   tls.VersionTLS12,
 			Certificates: []tls.Certificate{cert},
+			NextProtos:   []string{"http/1.1"},
 		}
 	case config.TLSModeCustom:
 		cert, meta, err := tlsutil.LoadAndValidateCustom(s.cfg.TLSCertPath, s.cfg.TLSKeyPath)
@@ -102,6 +105,7 @@ func (s *Server) PrepareListener() (net.Listener, error) {
 		tlsCfg = &tls.Config{
 			MinVersion:   tls.VersionTLS12,
 			Certificates: []tls.Certificate{cert},
+			NextProtos:   []string{"http/1.1"},
 		}
 	case config.TLSModeHTTP:
 		tlsCfg = nil
@@ -117,7 +121,11 @@ func (s *Server) PrepareListener() (net.Listener, error) {
 		return nil, fmt.Errorf("%w: could not listen on %s (%v)", ErrPortInUse, addr, err)
 	}
 	if tlsCfg != nil {
-		ln = tls.NewListener(ln, tlsCfg)
+		ln = &httpRedirectTLSListener{
+			Listener: ln,
+			tlsCfg:   tlsCfg,
+			port:     s.cfg.Port,
+		}
 	}
 
 	s.mu.Lock()
@@ -175,4 +183,99 @@ func (s *Server) Addr() string {
 		return ""
 	}
 	return s.listener.Addr().String()
+}
+
+// httpRedirectTLSListener peeks the first byte of each incoming connection.
+// TLS ClientHello (0x16) is handed seamlessly to tls.Server.
+// Plaintext HTTP requests receive an immediate 301 redirect to https:// without any error.
+type httpRedirectTLSListener struct {
+	net.Listener
+	tlsCfg *tls.Config
+	port   uint16
+	conns  chan net.Conn
+	done   chan struct{}
+	errMu  sync.Mutex
+	err    error
+	once   sync.Once
+}
+
+type bufferedConn struct {
+	net.Conn
+	r *bufio.Reader
+}
+
+func (b *bufferedConn) Read(p []byte) (int, error) {
+	return b.r.Read(p)
+}
+
+func (l *httpRedirectTLSListener) start() {
+	l.once.Do(func() {
+		l.conns = make(chan net.Conn, 64)
+		l.done = make(chan struct{})
+		go func() {
+			for {
+				raw, err := l.Listener.Accept()
+				if err != nil {
+					l.errMu.Lock()
+					l.err = err
+					l.errMu.Unlock()
+					close(l.done)
+					return
+				}
+				go func(c net.Conn) {
+					br := bufio.NewReader(c)
+					// Generous deadline so Safari's Local Network permission prompt never times out the peek.
+					_ = c.SetReadDeadline(time.Now().Add(15 * time.Second))
+					peeked, perr := br.Peek(1)
+					_ = c.SetReadDeadline(time.Time{})
+					if perr != nil {
+						_ = c.Close()
+						return
+					}
+					if peeked[0] == 0x16 {
+						tlsConn := tls.Server(&bufferedConn{Conn: c, r: br}, l.tlsCfg)
+						select {
+						case l.conns <- tlsConn:
+						case <-l.done:
+							_ = tlsConn.Close()
+						}
+						return
+					}
+					redirectPlainHTTPToHTTPS(c, br, l.port)
+				}(raw)
+			}
+		}()
+	})
+}
+
+func (l *httpRedirectTLSListener) Accept() (net.Conn, error) {
+	l.start()
+	select {
+	case c := <-l.conns:
+		return c, nil
+	case <-l.done:
+		l.errMu.Lock()
+		err := l.err
+		l.errMu.Unlock()
+		if err != nil {
+			return nil, err
+		}
+		return nil, net.ErrClosed
+	}
+}
+
+func redirectPlainHTTPToHTTPS(conn net.Conn, br *bufio.Reader, port uint16) {
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(2 * time.Second))
+	req, err := http.ReadRequest(br)
+	if err != nil {
+		return
+	}
+	host := strings.TrimSpace(req.Host)
+	if host == "" {
+		host = fmt.Sprintf("localhost:%d", port)
+	}
+	target := "https://" + host + req.URL.RequestURI()
+	resp := fmt.Sprintf("HTTP/1.1 301 Moved Permanently\r\nLocation: %s\r\nConnection: close\r\nContent-Length: 0\r\n\r\n", target)
+	_, _ = conn.Write([]byte(resp))
 }

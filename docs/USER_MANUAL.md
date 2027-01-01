@@ -231,11 +231,31 @@ Background execution controls are available **only when the embedded Web UI is e
 For Linux, Windows, macOS, or headless home-server deployments without the macOS desktop app, use `tarmac-service`.
 
 ### Native Binary and Interactive First-Run Setup
-1. Download the binary for your OS and architecture (`linux/amd64`, `linux/arm64`, `windows/amd64`, `windows/arm64`, or `darwin/arm64`) or build all targets with `./Scripts/build-standalone.sh`.
-2. Run the interactive setup helper:
+1. Download the binary for your OS and architecture (`tarmac-service-macos-arm64`, `tarmac-service-linux-amd64`, `tarmac-service-linux-arm64`, `tarmac-service-windows-amd64.exe`, or `tarmac-service-windows-arm64.exe`), or build all targets with `./Scripts/build-standalone.sh`.
+2. Rename the binary to `tarmac-service` and move it onto your `PATH` so you can run the short `tarmac-service` command from any terminal:
 
 ```bash
-./tarmac-service setup
+# macOS (Apple Silicon)
+sudo mkdir -p /usr/local/bin
+sudo cp tarmac-service-macos-arm64 /usr/local/bin/tarmac-service
+sudo chmod +x /usr/local/bin/tarmac-service
+```
+
+```bash
+# Linux (replace amd64 with arm64 on ARM boards/servers)
+sudo mkdir -p /usr/local/bin
+sudo cp tarmac-service-linux-amd64 /usr/local/bin/tarmac-service
+sudo chmod +x /usr/local/bin/tarmac-service
+```
+
+On Windows, rename `tarmac-service-windows-amd64.exe` (or `arm64`) to `tarmac-service.exe`, place it in a folder such as `C:\Program Files\Tarmac\`, and add that folder to your system `PATH`.
+
+*(If you already installed the service under the longer platform filename, run `service uninstall` using the old binary first, then run `tarmac-service service install` from the renamed path.)*
+
+3. Run the interactive setup helper:
+
+```bash
+tarmac-service setup
 ```
 
 The helper verifies whether default port `3232` is available (and prompts for another port between `1024` and `65535` if occupied), selects LAN (`0.0.0.0`) or localhost-only (`127.0.0.1`) exposure, sets and confirms your Web UI login password (minimum 8 characters, stored as a salted `scrypt` hash), configures TLS mode (automatic self-signed, custom PEM certificate/key, or opt-in plain HTTP for TLS-terminating reverse proxies), saves `config.json` with owner-only permissions, and offers to install the native background service.

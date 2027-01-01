@@ -98,27 +98,31 @@ func EncodeWireElement(name string, flags uint32, value []byte) []byte {
 	return out
 }
 
-// DecodeWireElements parses a sequence of ACP wire elements from a packet body.
+// DecodeWireElements parses a sequence of ACP wire elements until the 4-byte zero end marker.
 func DecodeWireElements(body []byte) ([]WireElement, error) {
 	var out []WireElement
 	pos := 0
 	for pos+12 <= len(body) {
-		name := string(body[pos : pos+4])
+		nameBytes := body[pos : pos+4]
 		flags := binary.BigEndian.Uint32(body[pos+4 : pos+8])
 		size := int(binary.BigEndian.Uint32(body[pos+8 : pos+12]))
 		pos += 12
+		if nameBytes[0] == 0 && nameBytes[1] == 0 && nameBytes[2] == 0 && nameBytes[3] == 0 {
+			break
+		}
 		if size < 0 || pos+size > len(body) {
-			return out, fmt.Errorf("truncated ACP element %q", name)
+			return out, fmt.Errorf("truncated ACP element %q", string(nameBytes))
 		}
 		val := make([]byte, size)
 		copy(val, body[pos:pos+size])
-		out = append(out, WireElement{Name: name, Flags: flags, Value: val})
+		out = append(out, WireElement{Name: string(nameBytes), Flags: flags, Value: val})
 		pos += size
 	}
 	return out, nil
 }
 
-// DecodeValueAsString renders a raw ACP property byte slice cleanly for UI inspection.
+// DecodeValueAsString renders a raw ACP property byte slice cleanly for UI inspection,
+// matching AirPortCore's ACPPropertyValue.fromWireBytes decoding across 1-, 2-, and 4-byte fields.
 func DecodeValueAsString(key string, raw []byte) string {
 	if SensitiveKeys[key] {
 		if len(raw) == 0 {
@@ -126,21 +130,43 @@ func DecodeValueAsString(key string, raw []byte) string {
 		}
 		return "********"
 	}
+	if key == KeyProfileBlob {
+		return fmt.Sprintf("%d bytes", len(raw))
+	}
 	if IPv4WireKeys[key] && len(raw) == 4 {
 		return net.IPv4(raw[0], raw[1], raw[2], raw[3]).String()
 	}
 	if key == KeyWANMAC && len(raw) == 6 {
 		return fmt.Sprintf("%02X:%02X:%02X:%02X:%02X:%02X", raw[0], raw[1], raw[2], raw[3], raw[4], raw[5])
 	}
-	if len(raw) == 4 && (key == KeyUptime || key == KeyRouterMode || key == KeyDHCPLeaseSeconds || key == KeySNMPAccessFlags || key == KeySyslogLevel || key == KeyStatusLEDMode) {
-		return fmt.Sprintf("%d", binary.BigEndian.Uint32(raw))
-	}
-	if len(raw) == 1 && (key == KeyAirPlayEnabled || key == KeyAirPlayOverWAN || key == KeyHomeKitManaged || key == KeyAllowSetupOverWAN) {
-		if raw[0] != 0 {
-			return "Enabled"
+
+	switch key {
+	case KeyModelCode, KeyUptime, KeyWirelessMode, "ntMd", KeyRouterMode,
+		KeyStatusLEDMode, "leMd", KeyTransmitPower, "lgPt", KeySyslogLevel,
+		KeySNMPAccessFlags, KeyMulticastRate, "dhLs", KeyDHCPLeaseSeconds,
+		KeyWANConfigValue:
+		if len(raw) >= 4 {
+			return fmt.Sprintf("%d", binary.BigEndian.Uint32(raw[:4]))
+		}
+		if len(raw) == 2 {
+			return fmt.Sprintf("%d", binary.BigEndian.Uint16(raw))
+		}
+		if len(raw) == 1 {
+			return fmt.Sprintf("%d", raw[0])
+		}
+	case KeyAirPlayEnabled, KeyAirPlayOverWAN, KeyHomeKitManaged,
+		"snEn", "snWA", "lgEn", KeyAllowSetupOverWAN, "syWA",
+		"syDG", KeyWirelessHidden, KeyWirelessGuestEn, "ntNP", "naFl",
+		"ntIG", KeyInterferenceRobust, "prEn", "wpEn", "dkEn":
+		// AirPort 7.8.1 boolean flags may be 1, 2, or 4 bytes; any non-zero byte means enabled.
+		for _, b := range raw {
+			if b != 0 {
+				return "Enabled"
+			}
 		}
 		return "Disabled"
 	}
+
 	trimmed := strings.TrimRight(string(raw), "\x00")
 	printable := true
 	for _, r := range trimmed {

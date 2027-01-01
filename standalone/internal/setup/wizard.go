@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"strconv"
 	"strings"
@@ -209,8 +210,9 @@ func Run(opts Options) (*Result, error) {
 		host = "127.0.0.1"
 	}
 	webURL := fmt.Sprintf("%s://%s:%d", scheme, host, cfg.Port)
+	lanURLs := localAccessURLs(scheme, cfg.BindAddress, cfg.Port)
+
 	fmt.Fprintf(opts.Out, "\nConfiguration saved to %s\n", cfgPath)
-	fmt.Fprintf(opts.Out, "Web UI URL: %s\n", webURL)
 
 	installSvc := false
 	ans := strings.ToLower(strings.TrimSpace(promptLine(reader, opts.Out, "\nInstall and start Tarmac as a background service? [y/N]: ")))
@@ -219,8 +221,15 @@ func Run(opts Options) (*Result, error) {
 		if opts.OnInstallSvc != nil {
 			if err := opts.OnInstallSvc(false); err != nil {
 				fmt.Fprintf(opts.Out, "Service installation note: %v\n", err)
+			} else {
+				fmt.Fprintln(opts.Out, "\nSetup verified and service started.")
 			}
 		}
+	}
+
+	fmt.Fprintf(opts.Out, "\nOpen Tarmac at: %s\n", formatTerminalLink(webURL, opts.IsTTY))
+	for _, u := range lanURLs {
+		fmt.Fprintf(opts.Out, "Or on your LAN: %s\n", formatTerminalLink(u, opts.IsTTY))
 	}
 
 	return &Result{
@@ -230,6 +239,35 @@ func Run(opts Options) (*Result, error) {
 		InstallService: installSvc,
 		Reconfigured:   existed,
 	}, nil
+}
+
+// formatTerminalLink wraps URL in an OSC 8 terminal hyperlink when writing to an interactive TTY.
+func formatTerminalLink(url string, isTTY bool) string {
+	if !isTTY {
+		return url
+	}
+	return fmt.Sprintf("\x1b]8;;%s\x1b\\%s\x1b]8;;\x1b\\", url, url)
+}
+
+func localAccessURLs(scheme, bindAddr string, port uint16) []string {
+	if bindAddr == config.LocalhostBindAddress {
+		return nil
+	}
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return nil
+	}
+	var urls []string
+	for _, a := range addrs {
+		ipNet, ok := a.(*net.IPNet)
+		if !ok || ipNet.IP.IsLoopback() {
+			continue
+		}
+		if ip4 := ipNet.IP.To4(); ip4 != nil {
+			urls = append(urls, fmt.Sprintf("%s://%s:%d", scheme, ip4.String(), port))
+		}
+	}
+	return urls
 }
 
 func promptLine(r *bufio.Reader, w io.Writer, prompt string) string {

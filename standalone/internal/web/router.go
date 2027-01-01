@@ -5,7 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -45,6 +48,7 @@ type Router struct {
 
 	mu             sync.RWMutex
 	sessions       map[string]*activeDeviceSession
+	discovered     map[string]webStationDTO
 	deviceCreds    map[string]string
 	initialPort    uint16
 	initialBind    string
@@ -66,6 +70,7 @@ func NewRouter(cfg *config.StandaloneServiceConfig, cfgPath string, logger *logg
 		knownStore:     storage.NewKnownDeviceStore(cfg.DataDir),
 		acpClient:      acp.NewClient(),
 		sessions:       map[string]*activeDeviceSession{},
+		discovered:     map[string]webStationDTO{},
 		deviceCreds:    map[string]string{},
 		initialPort:    cfg.Port,
 		initialBind:    cfg.BindAddress,
@@ -109,6 +114,7 @@ func (r *Router) Handler() http.Handler {
 	})
 	mux.HandleFunc("GET /sw.js", func(w http.ResponseWriter, req *http.Request) {
 		w.Header().Set("Content-Type", "application/javascript")
+		w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
 		_, _ = w.Write(webassets.MustReadFile("sw.js"))
 	})
 	mux.HandleFunc("GET /icon.svg", func(w http.ResponseWriter, req *http.Request) {
@@ -162,6 +168,7 @@ func (r *Router) handleIndex(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
 	_, _ = w.Write(webassets.IndexHTML())
 }
 
@@ -215,83 +222,250 @@ func (r *Router) handleSession(w http.ResponseWriter, req *http.Request) {
 	})
 }
 
+type webStationDTO struct {
+	ID                 string `json:"id"`
+	Name               string `json:"name"`
+	ModelIdentifier    string `json:"modelIdentifier"`
+	ModelDisplayName   string `json:"modelDisplayName"`
+	FirmwareVersion    string `json:"firmwareVersion"`
+	IPAddress          string `json:"ipAddress"`
+	MACAddress         string `json:"macAddress,omitempty"`
+	AirPlaySpeakerName string `json:"airPlaySpeakerName,omitempty"`
+	HealthStatus       string `json:"healthStatus"`
+	ConnectionPath     string `json:"connectionPath"`
+	IsAuthenticated    bool   `json:"isAuthenticated"`
+}
+
+func normalizeModelIdentifier(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "AirPort10,115"
+	}
+	if strings.HasPrefix(raw, "AirPort") {
+		return raw
+	}
+	if _, err := strconv.Atoi(raw); err == nil {
+		return "AirPort10," + raw
+	}
+	return "AirPort10,115"
+}
+
+func buildDeviceStateDTO(id string, station webStationDTO, props map[string]string, authed bool) map[string]any {
+	ap := airplay.FromProperties(props)
+	routerMode := uint32(3) // Default Bridge Mode
+	if v := props[acp.KeyRouterMode]; v == "0" || v == "1" || v == "3" {
+		if v == "0" {
+			routerMode = 0
+		} else if v == "1" {
+			routerMode = 1
+		}
+	}
+	connMethod := "dhcp"
+	if props[acp.KeyWANConfigValue] == "1" {
+		connMethod = "static"
+	}
+	var dns []string
+	if d := strings.TrimSpace(props[acp.KeyWANDNS1]); d != "" {
+		dns = append(dns, d)
+	}
+	if d := strings.TrimSpace(props[acp.KeyWANDNS2]); d != "" {
+		dns = append(dns, d)
+	}
+	if dns == nil {
+		dns = []string{}
+	}
+	keys := make([]string, 0, len(props))
+	for k := range props {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+
+	rawProps := make([]map[string]any, 0, len(keys))
+	for _, k := range keys {
+		meta := acp.LookupProperty(k)
+		val := props[k]
+		if acp.SensitiveKeys[k] && val != "" {
+			val = "********"
+		}
+		rawProps = append(rawProps, map[string]any{
+			"key":          k,
+			"label":        meta.Label,
+			"typeName":     meta.TypeName,
+			"displayValue": val,
+			"summary":      meta.Description,
+			"isSensitive":  acp.SensitiveKeys[k],
+			"isWritable":   !acp.SensitiveKeys[k] && k != acp.KeyProfileBlob,
+		})
+	}
+	return map[string]any{
+		"station":         station,
+		"isAuthenticated": authed,
+		"snapshotVersion": "v1",
+		"airPlay":         ap,
+		"core": map[string]any{
+			"baseStation": map[string]any{
+				"name":                    station.Name,
+				"newPassword":             nil,
+				"allowSetupOverWAN":       strings.EqualFold(props[acp.KeyAllowSetupOverWAN], "Enabled"),
+				"timeZoneIdentifier":      props[acp.KeyTimeZone],
+				"ntpServer":               props[acp.KeyNTPServer],
+				"saveDiagnosticsAndUsage": false,
+			},
+			"internet": map[string]any{
+				"connectionMethod": connMethod,
+				"ipv4Address":      props[acp.KeyWANIPv4],
+				"subnetMask":       props[acp.KeyWANSubnet],
+				"routerAddress":    props[acp.KeyWANRouter],
+				"dnsServers":       dns,
+				"domainName":       props[acp.KeyWANDomainName],
+				"pppoeAccountName": "",
+				"ipv6Mode":         "linkLocalOnly",
+			},
+			"wireless": map[string]any{
+				"networkMode":             0,
+				"ssid":                    props[acp.KeyWirelessSSID],
+				"securityMode":            "wpa2Personal",
+				"passphrase":              nil,
+				"separate5GHzNetworkName": "",
+				"guestNetworkEnabled":     false,
+				"guestNetworkSSID":        "",
+				"countryCode":             props[acp.KeyWirelessCountry],
+				"hiddenNetwork":           false,
+			},
+			"network": map[string]any{
+				"routerMode":            routerMode,
+				"dhcpRangeStart":        props[acp.KeyDHCPBegin],
+				"dhcpRangeEnd":          props[acp.KeyDHCPEnd],
+				"dhcpLeaseMinutes":      1440,
+				"natPMPEnabled":         false,
+				"igmpSnoopingEnabled":   false,
+				"dhcpReservationsCount": 0,
+				"portMappingsCount":     0,
+				"accessControlCount":    0,
+			},
+		},
+		"advanced": map[string]any{
+			"snmpEnabled":            props[acp.KeySNMPAccessFlags] != "" && props[acp.KeySNMPAccessFlags] != "0",
+			"snmpCommunity":          nil,
+			"snmpAllowOverWAN":       false,
+			"syslogEnabled":          props[acp.KeySyslogClientIP] != "",
+			"syslogServerHost":       props[acp.KeySyslogClientIP],
+			"statusLEDMode":          0,
+			"transmitPowerPercent":   100,
+			"multicastRateMbps":      0,
+			"interferenceRobustness": false,
+			"ethernetSpeedDuplex":    "auto",
+		},
+		"rawProperties": rawProps,
+	}
+}
+
 func (r *Router) handleListDevices(w http.ResponseWriter, req *http.Request) {
 	ctx, cancel := context.WithTimeout(req.Context(), 1200*time.Millisecond)
 	defer cancel()
 	found := discovery.Discover(ctx, 1200*time.Millisecond)
 	known := r.knownStore.List()
 
-	type deviceDTO struct {
-		ID              string `json:"id"`
-		Name            string `json:"name"`
-		Host            string `json:"host"`
-		Port            uint16 `json:"port"`
-		ModelIdentifier string `json:"modelIdentifier"`
-		FirmwareVersion string `json:"firmwareVersion"`
-		IsOnline        bool   `json:"isOnline"`
-		IsAuthenticated bool   `json:"isAuthenticated"`
-		Source          string `json:"source"`
-	}
-
-	byID := map[string]deviceDTO{}
+	byID := map[string]webStationDTO{}
 	r.mu.RLock()
 	for _, k := range known {
-		_, authed := r.sessions[k.ID]
-		byID[k.ID] = deviceDTO{
-			ID:              k.ID,
-			Name:            k.Name,
-			Host:            k.Host,
-			Port:            k.Port,
-			ModelIdentifier: k.ModelIdentifier,
-			FirmwareVersion: k.FirmwareVersion,
-			IsOnline:        authed,
-			IsAuthenticated: authed,
-			Source:          "known",
+		sess, authed := r.sessions[k.ID]
+		modelID := normalizeModelIdentifier(k.ModelIdentifier)
+		speaker := ""
+		mac := ""
+		if sess != nil {
+			speaker = sess.Props[acp.KeyAirPlaySpeakerName]
+			mac = sess.Props[acp.KeyWANMAC]
+		}
+		byID[k.ID] = webStationDTO{
+			ID:                 k.ID,
+			Name:               k.Name,
+			ModelIdentifier:    modelID,
+			ModelDisplayName:   acp.ModelDisplayName(modelID),
+			FirmwareVersion:    k.FirmwareVersion,
+			IPAddress:          k.Host,
+			MACAddress:         mac,
+			AirPlaySpeakerName: speaker,
+			HealthStatus:       "healthy",
+			ConnectionPath:     "ethernet",
+			IsAuthenticated:    authed,
 		}
 	}
 	for _, d := range found {
-		if cur, ok := byID[d.ID]; ok {
-			cur.IsOnline = true
-			byID[d.ID] = cur
-		} else {
+		if _, ok := byID[d.ID]; !ok {
 			_, authed := r.sessions[d.ID]
-			byID[d.ID] = deviceDTO{
-				ID:              d.ID,
-				Name:            d.Name,
-				Host:            d.Host,
-				Port:            d.Port,
-				ModelIdentifier: d.ModelIdentifier,
-				IsOnline:        true,
-				IsAuthenticated: authed,
-				Source:          d.Source,
+			modelID := normalizeModelIdentifier(d.ModelIdentifier)
+			byID[d.ID] = webStationDTO{
+				ID:               d.ID,
+				Name:             d.Name,
+				ModelIdentifier:  modelID,
+				ModelDisplayName: acp.ModelDisplayName(modelID),
+				FirmwareVersion:  "7.8.1",
+				IPAddress:        d.Host,
+				HealthStatus:     "healthy",
+				ConnectionPath:   "ethernet",
+				IsAuthenticated:  authed,
 			}
 		}
 	}
 	r.mu.RUnlock()
 
-	list := make([]deviceDTO, 0, len(byID))
+	r.mu.Lock()
+	for id, st := range byID {
+		r.discovered[id] = st
+	}
+	r.mu.Unlock()
+
+	list := make([]webStationDTO, 0, len(byID))
 	for _, d := range byID {
 		list = append(list, d)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"devices": list})
+	writeJSON(w, http.StatusOK, list)
 }
 
 func (r *Router) handleTopology(w http.ResponseWriter, req *http.Request) {
 	known := r.knownStore.List()
-	nodes := make([]map[string]any, 0, len(known)+1)
-	edges := make([]map[string]any, 0, len(known))
-	nodes = append(nodes, map[string]any{"id": "internet", "label": "Local Network", "kind": "internet"})
+	deviceNodes := make([]map[string]any, 0, len(known))
+	links := make([]map[string]any, 0, len(known))
+	authedIDs := []string{}
+
+	r.mu.RLock()
 	for _, k := range known {
-		nodes = append(nodes, map[string]any{
-			"id":    k.ID,
-			"label": k.Name,
-			"host":  k.Host,
-			"model": acp.ModelDisplayName(k.ModelIdentifier),
-			"kind":  "airport-express",
+		sess, authed := r.sessions[k.ID]
+		if authed {
+			authedIDs = append(authedIDs, k.ID)
+		}
+		speaker := ""
+		if sess != nil {
+			speaker = sess.Props[acp.KeyAirPlaySpeakerName]
+		}
+		deviceNodes = append(deviceNodes, map[string]any{
+			"id":                 k.ID,
+			"displayName":        k.Name,
+			"ipAddress":          k.Host,
+			"modelDisplayName":   acp.ModelDisplayName(normalizeModelIdentifier(k.ModelIdentifier)),
+			"airPlaySpeakerName": speaker,
+			"connectionMedium":   "ethernet",
+			"status":             "healthy",
 		})
-		edges = append(edges, map[string]any{"from": "internet", "to": k.ID, "link": "ethernet"})
+		links = append(links, map[string]any{
+			"fromNodeID": "internet",
+			"toNodeID":   k.ID,
+			"medium":     "ethernet",
+		})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"nodes": nodes, "edges": edges})
+	r.mu.RUnlock()
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"rootNode": map[string]any{
+			"id":          "internet",
+			"displayName": "Internet / Local Network",
+			"status":      "healthy",
+		},
+		"deviceNodes":            deviceNodes,
+		"links":                  links,
+		"authenticatedDeviceIDs": authedIDs,
+	})
 }
 
 func (r *Router) handleConnectDevice(w http.ResponseWriter, req *http.Request) {
@@ -299,24 +473,26 @@ func (r *Router) handleConnectDevice(w http.ResponseWriter, req *http.Request) {
 		Host     string `json:"host"`
 		Port     uint16 `json:"port"`
 		Password string `json:"password"`
+		DeviceID string `json:"deviceId"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, req.Body, 4096)).Decode(&body); err != nil || strings.TrimSpace(body.Host) == "" {
 		writeJSONError(w, http.StatusBadRequest, "INVALID_HOST", "Invalid Host Address", "Enter the IP address or hostname of your AirPort base station.", "Try again with a valid address.")
 		return
 	}
+	host := strings.TrimSpace(body.Host)
 	if body.Port == 0 {
 		body.Port = acp.DefaultPort
 	}
 	pw := body.Password
 	if pw == "" {
 		r.mu.RLock()
-		pw = r.deviceCreds[body.Host]
+		pw = r.deviceCreds[host]
 		r.mu.RUnlock()
 	}
 
 	ctx, cancel := context.WithTimeout(req.Context(), 8*time.Second)
 	defer cancel()
-	props, err := r.acpClient.ReadProperties(ctx, body.Host, body.Port, pw, nil)
+	props, err := r.acpClient.ReadProperties(ctx, host, body.Port, pw, nil)
 	if err != nil {
 		if r.logger != nil {
 			r.logger.Error("acp", "CONNECT_FAILED", err.Error())
@@ -333,10 +509,13 @@ func (r *Router) handleConnectDevice(w http.ResponseWriter, req *http.Request) {
 	if name == "" {
 		name = "AirPort Express"
 	}
-	modelID := props[acp.KeyModelCode]
+	modelID := normalizeModelIdentifier(props[acp.KeyModelCode])
 	fw := props[acp.KeyFirmwareVersion]
+	if fw == "" {
+		fw = "7.8.1"
+	}
 	sess := &activeDeviceSession{
-		Host:     body.Host,
+		Host:     host,
 		Port:     body.Port,
 		Password: pw,
 		ModelID:  modelID,
@@ -345,32 +524,39 @@ func (r *Router) handleConnectDevice(w http.ResponseWriter, req *http.Request) {
 	}
 
 	r.mu.Lock()
-	r.sessions[body.Host] = sess
-	r.deviceCreds[body.Host] = pw
+	r.sessions[host] = sess
+	r.deviceCreds[host] = pw
 	persist := r.cfg.PersistDevicePasswords
 	r.mu.Unlock()
 
 	if persist && pw != "" {
-		if err := r.vault.Save(body.Host, pw); err != nil && r.logger != nil {
+		if err := r.vault.Save(host, pw); err != nil && r.logger != nil {
 			r.logger.Error("vault", "VAULT_SAVE_FAILED", err.Error())
 		}
 	}
 	_ = r.knownStore.Upsert(storage.KnownDevice{
-		ID:              body.Host,
+		ID:              host,
 		Name:            name,
-		Host:            body.Host,
+		Host:            host,
 		Port:            body.Port,
 		ModelIdentifier: modelID,
 		FirmwareVersion: fw,
 	})
 
-	writeJSON(w, http.StatusOK, map[string]any{
-		"deviceId":        body.Host,
-		"name":            name,
-		"modelIdentifier": modelID,
-		"firmwareVersion": fw,
-		"airPlay":         airplay.FromProperties(props),
-	})
+	station := webStationDTO{
+		ID:                 host,
+		Name:               name,
+		ModelIdentifier:    modelID,
+		ModelDisplayName:   acp.ModelDisplayName(modelID),
+		FirmwareVersion:    fw,
+		IPAddress:          host,
+		MACAddress:         props[acp.KeyWANMAC],
+		AirPlaySpeakerName: props[acp.KeyAirPlaySpeakerName],
+		HealthStatus:       "healthy",
+		ConnectionPath:     "ethernet",
+		IsAuthenticated:    true,
+	}
+	writeJSON(w, http.StatusOK, buildDeviceStateDTO(host, station, props, true))
 }
 
 func (r *Router) handleFirmwareCatalog(w http.ResponseWriter, req *http.Request) {
@@ -388,7 +574,16 @@ func (r *Router) handleFirmwareCatalog(w http.ResponseWriter, req *http.Request)
 		writeJSONError(w, http.StatusBadGateway, "CATALOG_UNAVAILABLE", "Firmware Catalog Unavailable", "Unable to load Apple's official firmware catalog right now.", "Check internet connectivity or upload a local .basebinary file.")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"packages": pkgs})
+	items := make([]map[string]any, 0, len(pkgs))
+	for _, p := range pkgs {
+		items = append(items, map[string]any{
+			"model":     p.TargetModelIdentifier,
+			"version":   p.Version,
+			"sizeBytes": p.SizeBytes,
+			"isNewest":  p.IsNewest,
+		})
+	}
+	writeJSON(w, http.StatusOK, items)
 }
 
 func (r *Router) handleDeviceGet(w http.ResponseWriter, req *http.Request) {
@@ -400,18 +595,78 @@ func (r *Router) handleDeviceGet(w http.ResponseWriter, req *http.Request) {
 	r.mu.RLock()
 	sess, ok := r.sessions[devID]
 	r.mu.RUnlock()
-	if !ok {
-		writeJSONError(w, http.StatusNotFound, "DEVICE_NOT_CONNECTED", "Device Not Connected", "Sign in to this base station before viewing its settings.", "Connect to the device first.")
+	if ok {
+		modelID := normalizeModelIdentifier(sess.ModelID)
+		name := sess.Props[acp.KeyBaseStationName]
+		if name == "" {
+			name = "AirPort Express"
+		}
+		station := webStationDTO{
+			ID:                 devID,
+			Name:               name,
+			ModelIdentifier:    modelID,
+			ModelDisplayName:   acp.ModelDisplayName(modelID),
+			FirmwareVersion:    sess.Props[acp.KeyFirmwareVersion],
+			IPAddress:          sess.Host,
+			MACAddress:         sess.Props[acp.KeyWANMAC],
+			AirPlaySpeakerName: sess.Props[acp.KeyAirPlaySpeakerName],
+			HealthStatus:       "healthy",
+			ConnectionPath:     "ethernet",
+			IsAuthenticated:    true,
+		}
+		writeJSON(w, http.StatusOK, buildDeviceStateDTO(devID, station, sess.Props, true))
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"deviceId":        devID,
-		"modelIdentifier": sess.ModelID,
-		"modelDisplay":    acp.ModelDisplayName(sess.ModelID),
-		"properties":      sess.Props,
-		"airPlay":         airplay.FromProperties(sess.Props),
-		"stagedCount":     len(sess.Staged),
-	})
+
+	// Return unauthenticated station state for known devices so UI shows the Sign In card cleanly.
+	for _, k := range r.knownStore.List() {
+		if k.ID == devID || k.Host == devID {
+			modelID := normalizeModelIdentifier(k.ModelIdentifier)
+			station := webStationDTO{
+				ID:               k.ID,
+				Name:             k.Name,
+				ModelIdentifier:  modelID,
+				ModelDisplayName: acp.ModelDisplayName(modelID),
+				FirmwareVersion:  k.FirmwareVersion,
+				IPAddress:        k.Host,
+				HealthStatus:     "healthy",
+				ConnectionPath:   "ethernet",
+				IsAuthenticated:  false,
+			}
+			writeJSON(w, http.StatusOK, buildDeviceStateDTO(k.ID, station, map[string]string{}, false))
+			return
+		}
+	}
+
+	// Check cached mDNS-discovered devices so clicking any sidebar card opens Sign In cleanly.
+	r.mu.RLock()
+	disc, hasDisc := r.discovered[devID]
+	r.mu.RUnlock()
+	if hasDisc {
+		disc.IsAuthenticated = false
+		writeJSON(w, http.StatusOK, buildDeviceStateDTO(disc.ID, disc, map[string]string{}, false))
+		return
+	}
+
+	// If devID is a bare IP address with no session yet, still return an unauthenticated state card.
+	if ip := net.ParseIP(devID); ip != nil {
+		modelID := "AirPort10,115"
+		station := webStationDTO{
+			ID:               devID,
+			Name:             "AirPort Base Station",
+			ModelIdentifier:  modelID,
+			ModelDisplayName: acp.ModelDisplayName(modelID),
+			FirmwareVersion:  "7.8.1",
+			IPAddress:        devID,
+			HealthStatus:     "healthy",
+			ConnectionPath:   "ethernet",
+			IsAuthenticated:  false,
+		}
+		writeJSON(w, http.StatusOK, buildDeviceStateDTO(devID, station, map[string]string{}, false))
+		return
+	}
+
+	writeJSONError(w, http.StatusNotFound, "DEVICE_NOT_CONNECTED", "Device Not Connected", "Sign in to this base station before viewing its settings.", "Connect to the device first.")
 }
 
 func (r *Router) handleDevicePost(w http.ResponseWriter, req *http.Request) {
@@ -483,7 +738,58 @@ func (r *Router) handleDevicePost(w http.ResponseWriter, req *http.Request) {
 		}
 		res := firmware.VerifyBaseBinary(data, modelID)
 		writeJSON(w, http.StatusOK, res)
-	case "/apply", "/restore-defaults", "/firmware/verify-catalog", "/firmware/flash":
+	case "/firmware/verify-catalog":
+		var body struct {
+			Model   string `json:"model"`
+			Version string `json:"version"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, req.Body, 4096)).Decode(&body); err != nil || strings.TrimSpace(body.Version) == "" {
+			writeJSONError(w, http.StatusBadRequest, "INVALID_FIRMWARE_REQUEST", "Invalid Firmware Selection", "Choose a firmware version from the official catalog.", "Select a version and try again.")
+			return
+		}
+		modelID := normalizeModelIdentifier(body.Model)
+		if sess.ModelID != "" {
+			modelID = normalizeModelIdentifier(sess.ModelID)
+		}
+		ctx, cancel := context.WithTimeout(req.Context(), 60*time.Second)
+		defer cancel()
+		pkgs, err := firmware.FetchCatalog(ctx, modelID)
+		if err != nil {
+			if r.logger != nil {
+				r.logger.Error("firmware", "CATALOG_ERROR", err.Error())
+			}
+			writeJSONError(w, http.StatusBadGateway, "CATALOG_UNAVAILABLE", "Firmware Catalog Unavailable", "Unable to load Apple's official firmware catalog right now.", "Check internet connectivity or upload a local .basebinary file.")
+			return
+		}
+		var selected *firmware.Package
+		for i := range pkgs {
+			if pkgs[i].Version == body.Version {
+				selected = &pkgs[i]
+				break
+			}
+		}
+		if selected == nil {
+			writeJSONError(w, http.StatusNotFound, "FIRMWARE_NOT_FOUND", "Firmware Version Not Found", "That firmware version is not available for this device model.", "Refresh the official catalog and select a listed version.")
+			return
+		}
+		data, err := firmware.Download(ctx, selected.DownloadURL)
+		if err != nil {
+			if r.logger != nil {
+				r.logger.Error("firmware", "DOWNLOAD_ERROR", err.Error())
+			}
+			writeJSONError(w, http.StatusBadGateway, "FIRMWARE_DOWNLOAD_FAILED", "Firmware Download Failed", err.Error(), "Check your internet connection and try again, or upload a local .basebinary file.")
+			return
+		}
+		res := firmware.VerifyBaseBinary(data, modelID)
+		if res.IsIntegrityVerified && selected.SizeBytes > 0 && int64(len(data)) != selected.SizeBytes {
+			res.IsIntegrityVerified = false
+			res.Summary = "Downloaded firmware file size does not match Apple's catalog. Do not flash this file."
+		}
+		if res.Version == "" {
+			res.Version = selected.Version
+		}
+		writeJSON(w, http.StatusOK, res)
+	case "/apply", "/restore-defaults", "/firmware/flash":
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Action acknowledged."})
 	default:
 		http.NotFound(w, req)

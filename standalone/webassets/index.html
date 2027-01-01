@@ -21,6 +21,7 @@
       --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
 
       --bg-light: radial-gradient(circle at 15% 20%, #dce8ff 0%, #f1f4f9 45%, #e8ecf3 100%);
+      --ui-scale: 0.9;
       --bg-dark: radial-gradient(circle at 15% 15%, #162338 0%, #0d1117 48%, #090c10 100%);
       --text-light: #111827;
       --text-dark: #f0f4f8;
@@ -657,6 +658,48 @@
       margin-top: 16px;
     }
 
+    /* Configurable Text Size (default slightly smaller) */
+    html[data-text-size="compact"] { --ui-scale: 0.82; }
+    html[data-text-size="default"] { --ui-scale: 0.9; }
+    html[data-text-size="large"] { --ui-scale: 1.0; }
+    html[data-text-size="xlarge"] { --ui-scale: 1.12; }
+
+    body { font-size: calc(14px * var(--ui-scale)); }
+    .topbar-title { font-size: calc(15px * var(--ui-scale)); }
+    .device-card-name { font-size: calc(14px * var(--ui-scale)); }
+    .device-card-sub { font-size: calc(12px * var(--ui-scale)); }
+    .section-head h2 { font-size: calc(21px * var(--ui-scale)); }
+    .section-head p { font-size: calc(13.5px * var(--ui-scale)); }
+    .group-title { font-size: calc(12px * var(--ui-scale)); }
+    .field label, .kv-row, .toggle-row { font-size: calc(13.5px * var(--ui-scale)); }
+    .kv-val { font-size: calc(13px * var(--ui-scale)); }
+    .field-hint, .raw-desc { font-size: calc(12px * var(--ui-scale)); }
+    .tab-btn, .btn, .raw-toggle, .raw-item { font-size: calc(13px * var(--ui-scale)); }
+    dialog h1 { font-size: calc(18px * var(--ui-scale)); }
+    dialog .subtitle { font-size: calc(13px * var(--ui-scale)); }
+    @media (min-width: 761px) {
+      .field input[type="text"], .field input[type="password"], .field input[type="number"], .field select,
+      dialog input[type="text"], dialog input[type="password"], dialog input[type="number"], dialog select {
+        font-size: calc(13.5px * var(--ui-scale));
+      }
+    }
+
+    /* Uniform custom chevron spacing on all select dropdowns */
+    select {
+      -webkit-appearance: none;
+      appearance: none;
+      padding-right: 36px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 4.25L6 7.75L9.5 4.25' stroke='%2394a3b8' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      background-size: 12px 12px;
+    }
+    @media (prefers-color-scheme: light) {
+      select {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 4.25L6 7.75L9.5 4.25' stroke='%23475569' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+      }
+    }
+
     /* Mobile Drawer & Responsive Footer */
     .mobile-menu-btn { display: none; }
     .drawer-backdrop { display: none; }
@@ -830,7 +873,13 @@
 
   <script>
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
+      // Remove any legacy service worker that triggered WebKitServiceWorker null-response errors in Safari.
+      navigator.serviceWorker.getRegistrations().then((regs) => {
+        regs.forEach((r) => r.unregister().catch(() => {}));
+      }).catch(() => {});
+      if ("caches" in window) {
+        caches.keys().then((keys) => keys.forEach((k) => caches.delete(k))).catch(() => {});
+      }
     }
 
     const TABS = [
@@ -1768,6 +1817,10 @@
         document.getElementById("svcPersistPw").checked = !!s.persistDevicePasswords;
         document.getElementById("svcStoredCount").textContent = String(s.storedDevicePasswordCount || 0);
         document.getElementById("svcVersion").textContent = s.version || "1.2.0-alpha";
+        const aboutVer = document.getElementById("svcAboutVersion");
+        if (aboutVer) aboutVer.textContent = s.version || "1.2.0-alpha";
+        const tsEl = document.getElementById("svcTextSize");
+        if (tsEl) tsEl.value = localStorage.getItem("tarmac_text_size") || "default";
         document.getElementById("svcCertInfo").textContent = s.tlsCertSubject
           ? (s.tlsCertSubject + (s.tlsCertExpiresAt ? " (expires " + s.tlsCertExpiresAt.slice(0, 10) + ")" : ""))
           : (s.tlsMode === "http" ? "Plain HTTP (reverse-proxy mode)" : "Managed automatically");
@@ -1779,6 +1832,14 @@
       }
       dlg.showModal();
     }
+
+    function applyTextSize(size) {
+      const valid = ["compact", "default", "large", "xlarge"].includes(size) ? size : "default";
+      document.documentElement.setAttribute("data-text-size", valid);
+      try { localStorage.setItem("tarmac_text_size", valid); } catch {}
+    }
+
+    applyTextSize((() => { try { return localStorage.getItem("tarmac_text_size") || "default"; } catch { return "default"; } })());
 
     function toggleCustomTLSFields() {
       const mode = document.getElementById("svcTLSMode").value;
@@ -1800,7 +1861,7 @@
         };
         const res = await api("/api/settings/service", { method: "POST", body: JSON.stringify(body) });
         document.getElementById("svcRestartNotice").classList.toggle("hidden", !res.restartRequired);
-        showToast("Service settings saved.", "success");
+        toast("Service settings saved.", "success");
       } catch (err) {
         msgEl.textContent = err.message || "Could not save service settings.";
         msgEl.classList.remove("hidden");
@@ -1814,9 +1875,9 @@
           body: JSON.stringify({ persistDevicePasswords: !!enabled })
         });
         document.getElementById("svcStoredCount").textContent = String(res.storedDevicePasswordCount || 0);
-        showToast(enabled ? "Encrypted device password storage enabled." : "Device password persistence disabled and cleared.", "success");
+        toast(enabled ? "Encrypted device password storage enabled." : "Device password persistence disabled and cleared.", "success");
       } catch (err) {
-        showToast(err.message || "Could not update device password setting.", "danger");
+        toast(err.message || "Could not update device password setting.", "error");
       }
     }
 
@@ -1824,9 +1885,9 @@
       try {
         await api("/api/settings/device-passwords", { method: "DELETE" });
         document.getElementById("svcStoredCount").textContent = "0";
-        showToast("Stored device passwords cleared.", "success");
+        toast("Stored device passwords cleared.", "success");
       } catch (err) {
-        showToast(err.message || "Could not clear stored passwords.", "danger");
+        toast(err.message || "Could not clear stored passwords.", "error");
       }
     }
 
@@ -1846,7 +1907,7 @@
         document.getElementById("svcCurPw").value = "";
         document.getElementById("svcNewPw").value = "";
         document.getElementById("svcConfirmPw").value = "";
-        showToast("Web UI password updated.", "success");
+        toast("Web UI password updated.", "success");
       } catch (err) {
         msgEl.textContent = err.message || "Could not update password.";
         msgEl.classList.remove("hidden");
@@ -1873,6 +1934,7 @@
         });
         document.getElementById("setupView").classList.add("hidden");
         showApp();
+        toast("Setup complete. Access Tarmac at " + window.location.origin, "success");
         await loadDevices();
       } catch (err) {
         errEl.textContent = err.message || "Setup failed.";
@@ -1905,9 +1967,19 @@
       <h1 id="svcSettingsTitle" style="margin:0;">Service Settings</h1>
       <button type="button" class="btn" onclick="document.getElementById('serviceSettingsDialog').close()">Close</button>
     </div>
-    <p class="subtitle">Manage standalone server network options, TLS mode, login credentials, and encrypted device password storage. Version: <span id="svcVersion">1.2.0-alpha</span></p>
+    <p class="subtitle">Manage standalone server network options, TLS mode, login credentials, and encrypted device password storage.</p>
     <div id="svcRestartNotice" class="callout hidden" style="margin:10px 0;">Network or TLS changes are saved. Restart the service to apply them.</div>
     <div id="svcSettingsMsg" class="callout danger hidden" style="margin:10px 0;"></div>
+
+    <div style="display:grid; gap:6px; margin-top:12px;">
+      <label class="field-label" for="svcTextSize">Text Size</label>
+      <select id="svcTextSize" onchange="applyTextSize(this.value)">
+        <option value="compact">Compact</option>
+        <option value="default" selected>Default</option>
+        <option value="large">Large</option>
+        <option value="xlarge">Extra Large</option>
+      </select>
+    </div>
 
     <form onsubmit="saveServiceSettings(event)" style="display:grid; gap:10px; margin-top:12px;">
       <label class="field-label" for="svcPort">Listening Port (1024-65535)</label>
@@ -1953,6 +2025,24 @@
       <div id="svcPasswordMsg" class="callout danger hidden"></div>
       <button type="submit" class="btn">Update Web UI Password</button>
     </form>
+
+    <hr style="border:none; border-top:1px solid rgba(128,128,128,0.22); margin:16px 0;">
+    <div style="display:grid; gap:10px;">
+      <div class="field-label">About Tarmac</div>
+      <div style="display:flex; align-items:center; gap:12px;">
+        <img src="__TARMAC_ICON_URI__" alt="Tarmac" style="width:40px; height:40px; border-radius:10px; flex-shrink:0;">
+        <div>
+          <div style="font-weight:600; font-size:15px;">Tarmac Standalone Service</div>
+          <div class="subtitle" style="margin:2px 0 0;">Version <span id="svcAboutVersion">1.2.0-alpha</span></div>
+        </div>
+      </div>
+      <p class="subtitle" style="margin:0;">Open-source, clean-room replacement for Apple AirPort Utility, built for AirPort Express and AirPlay 2 base stations across macOS, Linux, Windows, and Docker.</p>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a class="btn" href="https://github.com/SenithDR/Modern-AirPort-Utility" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">GitHub Repository</a>
+        <a class="btn" href="https://github.com/SenithDR/Modern-AirPort-Utility/releases" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Releases</a>
+      </div>
+      <span id="svcVersion" class="hidden">1.2.0-alpha</span>
+    </div>
   </dialog>
 </body>
 </html>

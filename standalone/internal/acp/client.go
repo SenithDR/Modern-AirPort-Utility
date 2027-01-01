@@ -2,7 +2,9 @@ package acp
 
 import (
 	"context"
+	"encoding/binary"
 	"fmt"
+	"io"
 	"net"
 	"time"
 )
@@ -36,10 +38,12 @@ func (c *Client) ReadProperties(ctx context.Context, host string, port uint16, p
 	var body []byte
 	for _, k := range keys {
 		if len(k) == 4 {
-			body = append(body, EncodeWireElement(k, 0, nil)...)
+			// AirPort 7.x getprop requests require a 4-byte zero payload per requested tag.
+			body = append(body, EncodeWireElement(k, 0, []byte{0, 0, 0, 0})...)
 		}
 	}
 	pkt := Packet{
+		Flags:     4,
 		Command:   CmdGetProperty,
 		HeaderKey: MakeHeaderKey(password),
 		Body:      body,
@@ -48,9 +52,13 @@ func (c *Client) ReadProperties(ctx context.Context, host string, port uint16, p
 		return nil, fmt.Errorf("failed to send property request: %w", err)
 	}
 
-	reply, err := ReadPacket(conn)
+	hdr := make([]byte, HeaderSize)
+	if _, err := io.ReadFull(conn, hdr); err != nil {
+		return nil, fmt.Errorf("failed to read property header: %w", err)
+	}
+	reply, _, err := DecodeHeader(hdr, false)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read property response: %w", err)
+		return nil, fmt.Errorf("invalid property response header: %w", err)
 	}
 	if reply.ErrorCode == ErrWrongPassword {
 		return nil, ErrWrongPasswordStatus
@@ -59,10 +67,31 @@ func (c *Client) ReadProperties(ctx context.Context, host string, port uint16, p
 		return nil, fmt.Errorf("base station returned status %d", reply.ErrorCode)
 	}
 
-	elems, _ := DecodeWireElements(reply.Body)
-	result := make(map[string]string, len(elems))
-	for _, e := range elems {
-		result[e.Name] = DecodeValueAsString(e.Name, e.Value)
+	result := make(map[string]string)
+	elemHdr := make([]byte, 12)
+	for {
+		if _, err := io.ReadFull(conn, elemHdr); err != nil {
+			break
+		}
+		nameBytes := elemHdr[0:4]
+		flags := binary.BigEndian.Uint32(elemHdr[4:8])
+		size := int(binary.BigEndian.Uint32(elemHdr[8:12]))
+		if nameBytes[0] == 0 && nameBytes[1] == 0 && nameBytes[2] == 0 && nameBytes[3] == 0 {
+			break
+		}
+		if size < 0 || size > 4*1024*1024 {
+			break
+		}
+		val := make([]byte, size)
+		if size > 0 {
+			if _, err := io.ReadFull(conn, val); err != nil {
+				break
+			}
+		}
+		if (flags & 1) == 0 {
+			name := string(nameBytes)
+			result[name] = DecodeValueAsString(name, val)
+		}
 	}
 	return result, nil
 }

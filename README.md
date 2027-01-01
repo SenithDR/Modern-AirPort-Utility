@@ -54,12 +54,23 @@ Tarmac is an open-source, clean-room replacement for Apple's AirPort Utility. It
 
 ### Standalone Service (Linux, Windows, macOS)
 
-Run the interactive first-run setup helper to verify port availability (default `3232`), choose network exposure, set your Web UI login password, configure TLS, and optionally install the native background service:
+Download the binary for your platform (`tarmac-service-macos-arm64`, `tarmac-service-linux-amd64`, `tarmac-service-linux-arm64`, `tarmac-service-windows-amd64.exe`, or `tarmac-service-windows-arm64.exe`), rename it to `tarmac-service`, and place it on your `PATH`:
 
 ```bash
-./tarmac-service setup
-./tarmac-service service status
-./tarmac-service uninstall
+# macOS / Linux
+sudo mkdir -p /usr/local/bin
+sudo cp tarmac-service-macos-arm64 /usr/local/bin/tarmac-service
+sudo chmod +x /usr/local/bin/tarmac-service
+```
+
+*(On Windows, rename the `.exe` to `tarmac-service.exe`, place it in a folder like `C:\Program Files\Tarmac\`, and add that folder to your system `PATH`.)*
+
+Then run the interactive first-run setup helper to verify port availability (default `3232`), choose network exposure, set your Web UI login password, configure TLS, and optionally install the native background service:
+
+```bash
+tarmac-service setup
+tarmac-service service status
+tarmac-service uninstall
 ```
 
 ### Docker Compose
@@ -73,13 +84,12 @@ docker compose -f docker/compose.yaml down -v  # uninstall container and volume
 
 If `TARMAC_WEB_PASSWORD` is omitted on first boot, Tarmac starts in locked browser setup mode and prompts the first visitor to create the Web UI password before any device management routes unlock.
 
-### Download Prebuilt Release (macOS Apple Silicon)
+### Download Prebuilt Releases
 
-A prebuilt Apple Silicon (`arm64`) alpha pre-release is available on the GitHub Releases page:
+- **Latest Standalone Service Alpha**: [Tarmac v1.2.0-alpha](https://github.com/SenithDR/Modern-AirPort-Utility/releases/tag/v1.2.0-alpha) (Pre-release: macOS, Linux, and Windows standalone binaries + `SHA256SUMS.txt`)
+- **Latest macOS Desktop App Alpha**: [Tarmac v1.1.0-alpha](https://github.com/SenithDR/Modern-AirPort-Utility/releases/tag/v1.1.0-alpha) (Pre-release: `Tarmac-1.1.0-alpha-macos-arm64.zip`)
 
-- **Latest Alpha**: [Tarmac v1.1.0-alpha](https://github.com/SenithDR/Modern-AirPort-Utility/releases/tag/v1.1.0-alpha) (Pre-release)
-
-This is an early alpha build intended for testing and feedback. Export a configuration backup before applying changes to a base station.
+These are early alpha builds intended for testing and feedback. Export a configuration backup before applying changes to a base station.
 
 1. Download `Tarmac-1.1.0-alpha-macos-arm64.zip` (and optionally verify it with `Tarmac-1.1.0-alpha-macos-arm64.zip.sha256`).
 2. Unzip the archive and move `Tarmac.app` to `/Applications`.

@@ -21,11 +21,15 @@ cd "${ROOT_DIR}/standalone"
 for target in "${TARGETS[@]}"; do
   GOOS="${target%/*}"
   GOARCH="${target#*/}"
+  OS_LABEL="${GOOS}"
+  if [[ "${GOOS}" == "darwin" ]]; then
+    OS_LABEL="macos"
+  fi
   EXT=""
   if [[ "${GOOS}" == "windows" ]]; then
     EXT=".exe"
   fi
-  OUT_FILE="${OUT_DIR}/tarmac-service-${GOOS}-${GOARCH}${EXT}"
+  OUT_FILE="${OUT_DIR}/tarmac-service-${OS_LABEL}-${GOARCH}${EXT}"
   echo "Building ${OUT_FILE}..."
   CGO_ENABLED=0 GOOS="${GOOS}" GOARCH="${GOARCH}" go build -trimpath -ldflags "${LDFLAGS}" -o "${OUT_FILE}" ./cmd/tarmac-service
 done
