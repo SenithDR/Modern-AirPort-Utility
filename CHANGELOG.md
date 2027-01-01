@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- **Detail Pane Readability & Single Toolbar Border (`AirPortExpressApp`)**: Restored a solid window background on the main detail pane for high text contrast, tuned the behind-window sidebar vibrancy to `.sidebar` material with improved `Connected` badge contrast, and hid the redundant system toolbar background capsule behind the uniform Liquid Glass icon bar.
 - **Uniform Top Toolbar Icon Bar (`AirPortExpressApp`)**: Replaced the asymmetric segmented `Picker` in the top toolbar with a uniform custom Liquid Glass icon bar featuring equal-width buttons, symmetrical inner capsule padding on all sides, tooltips, and balanced trailing alignment.
 - **Local Firmware File Picker (`AirPortExpressApp`)**: Replaced SwiftUI `.fileImporter` with a native AppKit `NSOpenPanel` in `FirmwareMaintenanceView` supporting `.basebinary` and generic firmware image files reliably.
 - **Behind-Window Sidebar Translucency (`AirPortExpressApp`)**: Switched the sidebar backdrop to `NSVisualEffectView` (`blendingMode: .behindWindow`, `material: .hudWindow`) and enabled `.containerBackground(.ultraThinMaterial, for: .window)` so desktop translucency renders cleanly through the sidebar.

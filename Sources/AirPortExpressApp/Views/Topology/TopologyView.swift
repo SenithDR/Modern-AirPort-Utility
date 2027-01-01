@@ -68,7 +68,7 @@ public struct TopologyView: View {
         .scrollContentBackground(.hidden)
         .background {
             if glassyStyle {
-                BehindWindowGlassView(material: .hudWindow, blendingMode: .behindWindow)
+                BehindWindowGlassView(material: .sidebar, blendingMode: .behindWindow)
                     .ignoresSafeArea()
             }
         }
@@ -144,7 +144,7 @@ public struct TopologyView: View {
                         if isAuthed {
                             Text("Connected")
                                 .font(.caption2.weight(.medium))
-                                .foregroundStyle(Color.accentColor)
+                                .foregroundStyle(isSelected ? Color.primary.opacity(0.85) : Color.accentColor)
                         }
                     }
                 }

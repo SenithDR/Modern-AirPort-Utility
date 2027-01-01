@@ -9,7 +9,7 @@ struct AirPortExpressApp: App {
         WindowGroup("Tarmac") {
             MainContentView(viewModel: viewModel)
                 .frame(minWidth: 920, minHeight: 620)
-                .containerBackground(.ultraThinMaterial, for: .window)
+                .containerBackground(.thinMaterial, for: .window)
                 .task {
                     viewModel.startDiscovery()
                 }
@@ -117,8 +117,9 @@ struct MainContentView: View {
                     )
                 }
             }
+            .background(Color(nsColor: .windowBackgroundColor))
             .toolbar {
-                ToolbarItemGroup(placement: .automatic) {
+                ToolbarItem(placement: .automatic) {
                     HStack(spacing: 2) {
                         ForEach(visibleTabs(for: viewModel.selectedDevice)) { tab in
                             let isSelected = viewModel.selectedTab == tab
@@ -144,9 +145,9 @@ struct MainContentView: View {
                     }
                     .padding(3)
                     .glassEffect(.regular, in: .capsule)
-                    .padding(.trailing, 6)
                     .disabled(viewModel.selectedDevice == nil)
                 }
+                .sharedBackgroundVisibility(.hidden)
             }
         }
         .onChange(of: viewModel.selectedDeviceID) { _, newID in
