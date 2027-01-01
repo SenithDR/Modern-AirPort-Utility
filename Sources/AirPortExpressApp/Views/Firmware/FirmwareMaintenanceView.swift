@@ -217,22 +217,25 @@ public struct FirmwareMaintenanceView: View {
 
                 Toggle("I understand the risks and confirm a backup has been saved.", isOn: $acknowledgedBrickingRisk)
                     .font(.subheadline)
-
-                HStack {
-                    Spacer()
-                    Button("Install Verified Firmware", action: onFlashConfirmed)
-                        .buttonStyle(.glassProminent)
-                        .tint(.red)
-                        .disabled(
-                            !isAuthenticated ||
-                            !acknowledgedBrickingRisk ||
-                            isDownloadingFirmware ||
-                            !(verification?.isModelCompatible ?? false) ||
-                            !(verification?.isIntegrityVerified ?? false)
-                        )
-                }
             }
             .padding(24)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            DetailFooterBar {
+                Spacer()
+                Button("Install Verified Firmware", action: onFlashConfirmed)
+                    .buttonStyle(.glassProminent)
+                    .tint(.red)
+                    .focusEffectDisabled()
+                    .frame(height: 34)
+                    .disabled(
+                        !isAuthenticated ||
+                        !acknowledgedBrickingRisk ||
+                        isDownloadingFirmware ||
+                        !(verification?.isModelCompatible ?? false) ||
+                        !(verification?.isIntegrityVerified ?? false)
+                    )
+            }
         }
     }
 

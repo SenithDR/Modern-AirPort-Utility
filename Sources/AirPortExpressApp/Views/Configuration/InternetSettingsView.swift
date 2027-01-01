@@ -60,20 +60,21 @@ public struct InternetSettingsView: View {
                     .padding(8)
                 }
                 .disabled(!isAuthenticated)
-
-                GlassEffectContainer(spacing: 12) {
-                    HStack {
-                        Spacer()
-                        Button("Review Changes") {
-                            config.dnsServers = dnsText.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
-                            onReviewChanges()
-                        }
-                        .buttonStyle(.glassProminent)
-                        .disabled(!isAuthenticated)
-                    }
-                }
             }
             .padding(24)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            DetailFooterBar {
+                Spacer()
+                Button("Review Changes") {
+                    config.dnsServers = dnsText.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+                    onReviewChanges()
+                }
+                .buttonStyle(.glassProminent)
+                .focusEffectDisabled()
+                .frame(height: 34)
+                .disabled(!isAuthenticated)
+            }
         }
         .onAppear {
             dnsText = config.dnsServers.joined(separator: ", ")

@@ -206,22 +206,23 @@ public struct AdvancedOptionsView: View {
                     }
                 }
                 .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-
-                GlassEffectContainer(spacing: 12) {
-                    HStack {
-                        Spacer()
-                        Button("Review Advanced Changes") {
-                            if !snmpCommunityText.isEmpty {
-                                config.snmp.communityString = SecretValue(snmpCommunityText)
-                            }
-                            onReviewChanges()
-                        }
-                        .buttonStyle(.glassProminent)
-                        .disabled(!isAuthenticated)
-                    }
-                }
             }
             .padding(24)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            DetailFooterBar {
+                Spacer()
+                Button("Review Advanced Changes") {
+                    if !snmpCommunityText.isEmpty {
+                        config.snmp.communityString = SecretValue(snmpCommunityText)
+                    }
+                    onReviewChanges()
+                }
+                .buttonStyle(.glassProminent)
+                .focusEffectDisabled()
+                .frame(height: 34)
+                .disabled(!isAuthenticated)
+            }
         }
     }
 }

@@ -68,20 +68,21 @@ public struct WirelessSettingsView: View {
                     }
                     .disabled(!isAuthenticated)
                 }
-
-                GlassEffectContainer(spacing: 12) {
-                    HStack {
-                        Spacer()
-                        Button("Review Changes") {
-                            config.passphrase = passphraseText.isEmpty ? nil : SecretValue(passphraseText)
-                            onReviewChanges()
-                        }
-                        .buttonStyle(.glassProminent)
-                        .disabled(!isAuthenticated)
-                    }
-                }
             }
             .padding(24)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            DetailFooterBar {
+                Spacer()
+                Button("Review Changes") {
+                    config.passphrase = passphraseText.isEmpty ? nil : SecretValue(passphraseText)
+                    onReviewChanges()
+                }
+                .buttonStyle(.glassProminent)
+                .focusEffectDisabled()
+                .frame(height: 34)
+                .disabled(!isAuthenticated)
+            }
         }
     }
 }

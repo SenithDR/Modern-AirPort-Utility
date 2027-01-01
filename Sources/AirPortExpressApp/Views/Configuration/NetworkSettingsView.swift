@@ -58,17 +58,18 @@ public struct NetworkSettingsView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(8)
                 }
-
-                GlassEffectContainer(spacing: 12) {
-                    HStack {
-                        Spacer()
-                        Button("Review Changes", action: onReviewChanges)
-                            .buttonStyle(.glassProminent)
-                            .disabled(!isAuthenticated)
-                    }
-                }
             }
             .padding(24)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            DetailFooterBar {
+                Spacer()
+                Button("Review Changes", action: onReviewChanges)
+                    .buttonStyle(.glassProminent)
+                    .focusEffectDisabled()
+                    .frame(height: 34)
+                    .disabled(!isAuthenticated)
+            }
         }
     }
 }

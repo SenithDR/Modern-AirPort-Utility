@@ -119,19 +119,20 @@ public struct AirPlaySettingsView: View {
                         .font(.caption)
                         .foregroundStyle(.red)
                 }
-
-                GlassEffectContainer(spacing: 12) {
-                    HStack {
-                        Spacer()
-                        Button("Review Changes") {
-                            submitDraft()
-                        }
-                        .buttonStyle(.glassProminent)
-                        .disabled(!isAuthenticated)
-                    }
-                }
             }
             .padding(24)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            DetailFooterBar {
+                Spacer()
+                Button("Review Changes") {
+                    submitDraft()
+                }
+                .buttonStyle(.glassProminent)
+                .focusEffectDisabled()
+                .frame(height: 34)
+                .disabled(!isAuthenticated)
+            }
         }
         .onChange(of: currentConfig) { _, updated in
             isEnabled = updated.isEnabled

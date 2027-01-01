@@ -65,25 +65,26 @@ public struct BaseStationSettingsView: View {
                 if let validationError {
                     Text(validationError).font(.caption).foregroundStyle(.red)
                 }
-
-                GlassEffectContainer(spacing: 12) {
-                    HStack {
-                        Spacer()
-                        Button("Review Changes") {
-                            validationError = nil
-                            if !newPasswordText.isEmpty && newPasswordText != verifyPassword {
-                                validationError = "The base station passwords do not match."
-                                return
-                            }
-                            config.newPassword = newPasswordText.isEmpty ? nil : SecretValue(newPasswordText)
-                            onReviewChanges()
-                        }
-                        .buttonStyle(.glassProminent)
-                        .disabled(!isAuthenticated)
-                    }
-                }
             }
             .padding(24)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            DetailFooterBar {
+                Spacer()
+                Button("Review Changes") {
+                    validationError = nil
+                    if !newPasswordText.isEmpty && newPasswordText != verifyPassword {
+                        validationError = "The base station passwords do not match."
+                        return
+                    }
+                    config.newPassword = newPasswordText.isEmpty ? nil : SecretValue(newPasswordText)
+                    onReviewChanges()
+                }
+                .buttonStyle(.glassProminent)
+                .focusEffectDisabled()
+                .frame(height: 34)
+                .disabled(!isAuthenticated)
+            }
         }
     }
 
