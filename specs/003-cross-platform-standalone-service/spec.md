@@ -5,6 +5,15 @@
 **Status**: Draft
 **Input**: User description: "Standalone service. This should be cross compatible. Make compiled binaries to run 1. Natively on each operating system as a service with an interactive 1st run config helper (auto check port availability, if not allow the user to enter another one, web login password set, etc.) 2. Docker based installation option to those who prefer that approach."
 
+## Clarifications
+
+### Session 2027-01-01
+
+- Q: When the standalone service starts in a non-interactive environment (such as Docker) without an existing configuration file or password environment variable, how should it initialize the Web UI login password? -> A: Start in a locked first-run setup mode that prompts the first browser visitor to create the Web UI password before any device management routes become accessible.
+- Q: How should the headless standalone service handle AirPort base station passwords across restarts? -> A: Default to keeping base station passwords in memory only for active authenticated sessions (never persisted to disk), with a Web UI Settings toggle allowing the user to opt in to encrypted-at-rest persistence in the persistent data directory (or OS credential store) for automatic sign-in.
+- Q: Should the standalone service allow an explicit opt-in plain HTTP mode for users running behind a TLS-terminating reverse proxy (such as Nginx, Traefik, or Caddy)? -> A: Default to HTTPS (automatic self-signed or custom certificate), with an explicit opt-in plain HTTP mode for reverse-proxy deployments.
+- Q: How should precompiled standalone binaries and Docker images be published and distributed for releases? -> A: Publish native binaries (Linux, Windows, macOS) to GitHub Releases and multi-arch Docker images to GitHub Container Registry (ghcr.io), alongside repository Dockerfile and Compose configuration files.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Interactive First-Run Configuration Helper (Priority: P1)
@@ -81,7 +90,7 @@ An operator running the standalone service in production wants full feature pari
 ### Edge Cases
 
 - **Occupied port at first run or subsequent boot**: If the chosen port is occupied during first-run setup, prompt for another port and re-verify. If the port becomes occupied on a later service restart, log a clear error and exit with a non-zero status explaining which port is in use rather than silently binding to an unexpected port.
-- **Non-interactive environment (no TTY)**: Running the service inside Docker, CI, or a headless script must never hang waiting for interactive input. If no config exists and no TTY is attached, read environment variables or fail fast with a concise message explaining how to configure the service.
+- **Non-interactive environment (no TTY)**: Running the service inside Docker, CI, or a headless script must never hang waiting for terminal input. If no config exists and no password environment variable is provided, the service starts in a locked browser setup mode that requires the first visitor to create and confirm the Web UI password before any device management route is accessible; once created, the setup endpoint is permanently locked.
 - **Insufficient privileges for system-level service registration**: Offer a user-level service option where supported, or print clear instructions for running the install command with elevated privileges.
 - **Container bridge networking vs. host networking**: Automatic local-network discovery (mDNS/Bonjour) does not cross default container bridge boundaries; host networking enables discovery while bridge networking remains functional via direct-IP connection.
 - **Missing or invalid custom TLS certificate files at startup**: Validate certificate and private key readability and matching pairs before binding; refuse to start with a plain-language diagnostic identifying the invalid file or mismatch rather than serving unencrypted HTTP unexpectedly.
@@ -94,19 +103,19 @@ An operator running the standalone service in production wants full feature pari
 
 ### Functional Requirements
 
-- **FR-001**: The standalone service MUST be distributed as precompiled native binaries for Linux, Windows, and macOS (covering both x86_64 and arm64 architectures where applicable) that run without requiring a GUI, compiler, or external language runtime.
+- **FR-001**: The standalone service MUST be distributed as precompiled native binaries published to GitHub Releases for Linux, Windows, and macOS (covering both x86_64 and arm64 architectures where applicable) that run without requiring a GUI, compiler, or external language runtime.
 - **FR-002**: The standalone service MUST provide an interactive first-run configuration helper that runs automatically when launched interactively without an existing configuration file, and can also be invoked explicitly at any time to reconfigure the service.
 - **FR-003**: The first-run helper MUST automatically test whether the default port (3232) is available before accepting it, and if occupied MUST inform the user and prompt for an alternative port (1024 to 65535), re-verifying availability until a free port is confirmed.
 - **FR-004**: The first-run helper MUST allow the user to choose whether the Web UI binds to all network interfaces for LAN access or is restricted to localhost only.
 - **FR-005**: The first-run helper MUST collect and confirm a Web UI login password using masked terminal input, rejecting empty or mismatched entries, and MUST store only a salted cryptographic hash of the password.
-- **FR-006**: The first-run helper MUST allow the user to select TLS certificate mode: automatic self-signed certificate generation or user-supplied custom certificate and private key files (validated before saving).
+- **FR-006**: The first-run helper MUST allow the user to select TLS certificate mode: automatic self-signed certificate generation (default), user-supplied custom certificate and private key files (validated before saving), or an explicit opt-in plain HTTP mode (with a clear warning that it should only be used behind a TLS-terminating reverse proxy or on localhost).
 - **FR-007**: Configuration files written by the helper MUST be saved to the platform-appropriate persistent configuration directory with restrictive owner-only file permissions.
 - **FR-008**: Upon completing first-run configuration, the helper MUST display the configured Web UI access URL and offer to install and start the native background service.
 - **FR-009**: The standalone binary MUST support explicit service lifecycle commands to install, start, stop, restart, inspect status, and uninstall the native background service on Linux, Windows, and macOS.
 - **FR-010**: Installing the native background service MUST configure automatic startup on OS boot and clean restart behavior upon unexpected exit.
 - **FR-011**: If elevated privileges are required and missing during service installation, the tool MUST either install as a user-level service (where supported) or provide clear, actionable instructions without leaving partial broken state.
-- **FR-012**: In non-interactive environments (no TTY, such as containers or automated deployments), the service MUST NEVER block waiting for user prompts; it MUST load configuration from an existing config file or environment variables, or exit immediately with a plain-language error describing what is missing.
-- **FR-013**: A multi-architecture Docker container image (supporting linux/amd64 and linux/arm64) and a documented Compose configuration MUST be provided for container-based deployment.
+- **FR-012**: In non-interactive environments (no TTY, such as containers or automated deployments), the service MUST NEVER block waiting for terminal prompts; it MUST load configuration from an existing config file or environment variables, and if no Web UI password is configured yet, it MUST start in a locked browser setup mode that requires the first visitor to create and confirm the Web UI password before any device management API or view becomes accessible.
+- **FR-013**: A multi-architecture Docker container image (supporting linux/amd64 and linux/arm64) published to GitHub Container Registry (`ghcr.io`), along with a repository `Dockerfile` and documented Compose configuration, MUST be provided for container-based deployment.
 - **FR-014**: The container deployment MUST support configuration via environment variables (port, bind scope, Web UI password, TLS mode/certificate paths, data directory) as well as a mounted configuration file.
 - **FR-015**: The container deployment MUST store all mutable state (configuration, credentials hash, TLS certificates, backups, known devices, and error logs) under a single configurable persistent data directory suitable for volume mounting.
 - **FR-016**: The standalone service MUST expose a lightweight unauthenticated health check endpoint that returns service readiness without leaking device details, credentials, or internal diagnostics.
@@ -116,10 +125,11 @@ An operator running the standalone service in production wants full feature pari
 - **FR-020**: All user-facing CLI output, prompts, Web UI text, and error messages MUST be professional, straightforward, free of emojis, and written in plain language without exposing raw stack traces or secrets.
 - **FR-021**: Backend logging MUST record errors only, automatically redact passwords, tokens, and personal/device identifiers, and enforce automatic retention pruning (maximum 14 days age and 10 MB total size).
 - **FR-022**: Deployment documentation MUST clearly explain the difference between host networking (enables automatic local-network discovery) and bridge networking (uses direct-IP connection via Configure Other) for Docker deployments.
+- **FR-023**: By default, the standalone service MUST keep AirPort base station passwords in memory only for active authenticated sessions and MUST NOT persist them to disk. A setting in the Web UI Settings view MUST allow the user to opt in to persisting base station passwords encrypted at rest (in the persistent data directory or OS credential store) for automatic sign-in across restarts, as well as disabling persistence and clearing stored device passwords.
 
 ### Key Entities
 
-- **StandaloneServiceConfig**: Persistent service configuration containing listening port, network bind scope (LAN vs. localhost only), hashed Web UI login credential with salt, TLS mode (automatic self-signed or custom certificate/key paths), persistent data directory location, and optional log retention overrides.
+- **StandaloneServiceConfig**: Persistent service configuration containing listening port, network bind scope (LAN vs. localhost only), hashed Web UI login credential with salt, TLS mode (automatic self-signed (default), custom certificate/key paths, or explicit opt-in plain HTTP for reverse-proxy deployments), persistent data directory location, optional `persistDevicePasswords` preference (default `false`) with encrypted credential store reference, and optional log retention overrides.
 - **ServiceInstallationState**: Represents the host OS background service registration state, including installation scope (system-wide vs. user-level), boot auto-start status, running state, active process status, and resolved service identifier.
 - **ContainerDeploymentProfile**: Captures container-specific runtime configuration including environment variable mappings, persistent volume mount path, network mode (host vs. bridge), health check endpoint behavior, and exposed port configuration.
 
@@ -131,7 +141,7 @@ An operator running the standalone service in production wants full feature pari
 - **SC-002**: 100% of port conflict tests during first-run setup detect the occupied port, reject it, accept a valid replacement port, and bind successfully on the verified port.
 - **SC-003**: Native standalone binaries start and pass a readiness check on Linux, Windows, and macOS with zero external runtime or compiler dependencies installed.
 - **SC-004**: A Docker container started with a valid Compose file and persistent volume becomes healthy in under 15 seconds, preserves all configuration and backups across container recreation, and shuts down cleanly within 10 seconds of receiving a stop signal.
-- **SC-005**: 100% of credential storage audits confirm zero plaintext passwords exist in configuration files, environment dumps, CLI output, or backend logs.
+- **SC-005**: 100% of credential storage audits confirm zero plaintext passwords exist in configuration files, encrypted device credential stores, environment dumps, CLI output, or backend logs.
 - **SC-006**: The headless service Web UI achieves 100% functional parity with the desktop application for all core AirPort Express and AirPlay 2 management workflows across desktop and mobile browsers.
 - **SC-007**: Backend error logs never exceed 10 MB total disk usage or 14 days retention age during continuous operation.
 
@@ -139,7 +149,7 @@ An operator running the standalone service in production wants full feature pari
 
 - Users deploying on Linux, Windows, or macOS have basic local network connectivity to their AirPort Express base stations (or can route to their IP address).
 - Default Web UI port remains 3232 to stay consistent with the embedded Web UI in the macOS desktop application.
-- TLS is enabled by default using an automatic self-signed certificate unless the user supplies custom certificate files; plain unencrypted HTTP is not enabled by default.
+- TLS is enabled by default using an automatic self-signed certificate unless the user supplies custom certificate files; plain unencrypted HTTP is disabled by default and only available via explicit opt-in for TLS-terminating reverse-proxy deployments.
 - Automatic local-network discovery (mDNS/Bonjour) works natively on LAN-connected hosts and in Docker host-network mode; environments using Docker bridge networking or routed subnets can still manage devices directly via IP address.
 - Existing configuration export formats (`.baseconfig` and `.apxconfig`) and strict Apple `.basebinary` firmware verification rules are shared between the desktop app and the standalone service.
 - Exact implementation mechanisms (language toolchain, OS-specific service manager integration, container base image, and CI release packaging) will be finalized during the technical planning phase.
