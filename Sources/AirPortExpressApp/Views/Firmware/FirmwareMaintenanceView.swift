@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import UniformTypeIdentifiers
 import AirPortCore
 
@@ -17,7 +18,6 @@ public struct FirmwareMaintenanceView: View {
     public let onFlashConfirmed: () -> Void
 
     @State private var acknowledgedBrickingRisk: Bool = false
-    @State private var showingFileImporter: Bool = false
 
     public init(
         station: AirPortBaseStation,
@@ -82,7 +82,7 @@ public struct FirmwareMaintenanceView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(spacing: 12) {
                             Button("Select Local Firmware File...") {
-                                showingFileImporter = true
+                                openLocalFirmwarePanel()
                             }
                             .buttonStyle(.bordered)
                             .disabled(isDownloadingFirmware)
@@ -234,12 +234,24 @@ public struct FirmwareMaintenanceView: View {
             }
             .padding(24)
         }
-        .fileImporter(
-            isPresented: $showingFileImporter,
-            allowedContentTypes: [.data, .item],
-            allowsMultipleSelection: false
-        ) { result in
-            if case let .success(urls) = result, let url = urls.first {
+    }
+
+    @MainActor
+    private func openLocalFirmwarePanel() {
+        let panel = NSOpenPanel()
+        panel.title = "Select AirPort Firmware File"
+        panel.message = "Choose a local .basebinary firmware image for \(station.modelDisplayName)."
+        panel.prompt = "Select"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        var contentTypes: [UTType] = [.data, .item]
+        if let baseBinaryType = UTType(filenameExtension: "basebinary") {
+            contentTypes.insert(baseBinaryType, at: 0)
+        }
+        panel.allowedContentTypes = contentTypes
+        panel.begin { response in
+            if response == .OK, let url = panel.url {
                 onSelectLocalFileURL(url)
             }
         }

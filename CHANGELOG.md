@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- **Local Firmware File Picker (`AirPortExpressApp`)**: Replaced SwiftUI `.fileImporter` with a native AppKit `NSOpenPanel` in `FirmwareMaintenanceView` supporting `.basebinary` and generic firmware image files reliably.
+- **Behind-Window Sidebar Translucency (`AirPortExpressApp`)**: Switched the sidebar backdrop to `NSVisualEffectView` (`blendingMode: .behindWindow`, `material: .hudWindow`) and enabled `.containerBackground(.ultraThinMaterial, for: .window)` so desktop translucency renders cleanly through the sidebar.
+
 ### Added
 - **Selectable Firmware Versions & Local File Verification (`AirPortCore`, `AirPortExpressApp`)**: Made official catalog rows selectable with Update/Reflash/Downgrade badges, added firmware download and integrity verification, wired the local `.basebinary` file importer, and routed installation through the guarded confirmation flow.
 - **Live Operation Progress Banner (`AirPortExpressApp`)**: Added a Liquid Glass progress banner with a spinner and status text while connecting, applying changes, waiting for the base station to finish reloading, or downloading firmware.

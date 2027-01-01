@@ -9,6 +9,7 @@ struct AirPortExpressApp: App {
         WindowGroup("Tarmac") {
             MainContentView(viewModel: viewModel)
                 .frame(minWidth: 920, minHeight: 620)
+                .containerBackground(.ultraThinMaterial, for: .window)
                 .task {
                     viewModel.startDiscovery()
                 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import AirPortCore
 
 public struct TopologyView: View {
@@ -65,7 +66,12 @@ public struct TopologyView: View {
             .padding(.bottom, 12)
         }
         .scrollContentBackground(.hidden)
-        .background(glassyStyle ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.clear))
+        .background {
+            if glassyStyle {
+                BehindWindowGlassView(material: .hudWindow, blendingMode: .behindWindow)
+                    .ignoresSafeArea()
+            }
+        }
         .navigationTitle("Tarmac")
         .safeAreaInset(edge: .bottom) {
             GlassEffectContainer(spacing: 8) {
@@ -186,5 +192,25 @@ private struct GlassyCardModifier: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+private struct BehindWindowGlassView: NSViewRepresentable {
+    let material: NSVisualEffectView.Material
+    let blendingMode: NSVisualEffectView.BlendingMode
+
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = material
+        view.blendingMode = blendingMode
+        view.state = .active
+        view.isEmphasized = false
+        return view
+    }
+
+    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
+        nsView.material = material
+        nsView.blendingMode = blendingMode
+        nsView.state = .active
     }
 }
