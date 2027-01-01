@@ -123,42 +123,80 @@ public final class DefaultFirmwareService: FirmwareService, @unchecked Sendable 
         }
     }
 
+    /// Parses the 32-byte Apple `.basebinary` header (`"APPLE-FIRMWARE\0"` magic, product ID, BCD version).
+    public static func parseBaseBinaryHeader(_ data: Data) -> (productID: UInt32, versionString: String?)? {
+        guard data.count >= 40 else { return nil }
+        guard data.prefix(Self.firmwareMagic.count) == Self.firmwareMagic else { return nil }
+        let base = data.startIndex
+        let productID = (UInt32(data[base + 16]) << 24) |
+            (UInt32(data[base + 17]) << 16) |
+            (UInt32(data[base + 18]) << 8) |
+            UInt32(data[base + 19])
+        let vMajorHigh = (data[base + 20] >> 4) & 0x0F
+        let vMajorLow = data[base + 20] & 0x0F
+        let vMinor = (data[base + 21] >> 4) & 0x0F
+        let vPatch = data[base + 21] & 0x0F
+        let versionString: String?
+        if vMajorHigh <= 9 && vMajorLow <= 9 && vMinor <= 9 && vPatch <= 9 {
+            let major = Int(vMajorHigh) * 10 + Int(vMajorLow)
+            versionString = "\(major).\(vMinor).\(vPatch)"
+        } else {
+            versionString = nil
+        }
+        return (productID: productID, versionString: versionString)
+    }
+
     public func verify(package: FirmwarePackage, for station: AirPortBaseStation) async throws -> FirmwareVerificationResult {
-        let modelCompatible = package.targetModelIdentifier == station.modelIdentifier
-        guard modelCompatible else {
+        let data = package.rawData
+        let digest = ACPCrypto.sha256Hex(data)
+
+        guard package.targetModelIdentifier == station.modelIdentifier else {
             return FirmwareVerificationResult(
                 isModelCompatible: false,
                 isIntegrityVerified: false,
-                sha256Digest: package.sha256Digest,
+                sha256Digest: digest,
                 verificationSummary: "This firmware targets \(package.targetModelIdentifier), which does not match \(station.modelIdentifier)."
             )
         }
 
-        let data = package.rawData
-        let hasMagic = data.count >= 32 && data.prefix(Self.firmwareMagic.count) == Self.firmwareMagic
-        var integrityOK = false
-        let digest = ACPCrypto.sha256Hex(data)
-
-        if hasMagic && data.count > 36 {
-            let body = data.dropLast(4)
-            let trailing = data.suffix(4)
-            let stored = (UInt32(trailing[trailing.startIndex]) << 24) |
-                (UInt32(trailing[trailing.startIndex + 1]) << 16) |
-                (UInt32(trailing[trailing.startIndex + 2]) << 8) |
-                UInt32(trailing[trailing.startIndex + 3])
-            integrityOK = Adler32.checksum(Data(body)) == stored
-        } else if case .appleCatalog = package.source {
-            integrityOK = !data.isEmpty && (package.sizeBytes <= 0 || Int64(data.count) == package.sizeBytes)
-        } else if case .localFile = package.source {
-            integrityOK = data.count >= 1024
-        } else if !package.sha256Digest.isEmpty && package.sha256Digest != "catalog-lookup-required" {
-            integrityOK = digest.lowercased() == package.sha256Digest.lowercased()
+        guard let header = Self.parseBaseBinaryHeader(data) else {
+            return FirmwareVerificationResult(
+                isModelCompatible: false,
+                isIntegrityVerified: false,
+                sha256Digest: digest,
+                verificationSummary: "This file is not a valid Apple AirPort firmware image (.basebinary). Do not flash this file."
+            )
         }
+
+        guard let stationProductID = UInt32(Self.productID(for: station.modelIdentifier)),
+              header.productID == stationProductID else {
+            return FirmwareVerificationResult(
+                isModelCompatible: false,
+                isIntegrityVerified: false,
+                sha256Digest: digest,
+                verificationSummary: "This firmware image is for Apple AirPort product ID \(header.productID), which does not match \(station.modelDisplayName). Do not flash this file."
+            )
+        }
+
+        let body = data.dropLast(4)
+        let trailing = data.suffix(4)
+        let stored = (UInt32(trailing[trailing.startIndex]) << 24) |
+            (UInt32(trailing[trailing.startIndex + 1]) << 16) |
+            (UInt32(trailing[trailing.startIndex + 2]) << 8) |
+            UInt32(trailing[trailing.startIndex + 3])
+        let checksumOK = Adler32.checksum(Data(body)) == stored
+        let sizeOK: Bool
+        if case .appleCatalog = package.source {
+            sizeOK = package.sizeBytes <= 0 || Int64(data.count) == package.sizeBytes
+        } else {
+            sizeOK = true
+        }
+        let integrityOK = checksumOK && sizeOK
 
         let token = integrityOK ? await safetyGuard.mintToken(forDevice: station.id, action: .flashFirmware) : nil
         let summary = integrityOK
             ? "Firmware matches \(station.modelDisplayName) and passed integrity verification."
-            : "Firmware integrity check failed. Do not flash this file."
+            : "Firmware checksum verification failed. The file may be corrupted or truncated. Do not flash this file."
 
         return FirmwareVerificationResult(
             isModelCompatible: true,

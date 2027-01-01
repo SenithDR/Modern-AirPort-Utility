@@ -749,7 +749,12 @@ public final class AppViewModel {
             selectedFirmwarePackage = package
             let result = try await firmwareService.verify(package: package, for: station)
             firmwareVerification = result
-            statusMessage = result.verificationSummary
+            if result.isModelCompatible && result.isIntegrityVerified {
+                statusMessage = result.verificationSummary
+            } else {
+                statusMessage = nil
+                activeError = UserFacingError.firmwareVerificationFailed(reason: result.verificationSummary)
+            }
         } catch {
             let friendly = UserFacingError.firmwareVerificationFailed(reason: "Unable to read the selected local firmware file.")
             activeError = friendly

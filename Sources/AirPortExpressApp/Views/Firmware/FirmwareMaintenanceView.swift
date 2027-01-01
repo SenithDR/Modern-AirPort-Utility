@@ -198,10 +198,12 @@ public struct FirmwareMaintenanceView: View {
                                 verification.isModelCompatible ? "Hardware model matches" : "Hardware model mismatch",
                                 systemImage: verification.isModelCompatible ? "checkmark.circle" : "xmark.circle"
                             )
+                            .foregroundStyle(verification.isModelCompatible ? .green : .red)
                             Label(
                                 verification.isIntegrityVerified ? "File integrity verified" : "File integrity check failed",
                                 systemImage: verification.isIntegrityVerified ? "checkmark.circle" : "xmark.circle"
                             )
+                            .foregroundStyle(verification.isIntegrityVerified ? .green : .red)
                             Text(verification.verificationSummary)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -246,11 +248,7 @@ public struct FirmwareMaintenanceView: View {
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
-        var contentTypes: [UTType] = [.data, .item]
-        if let baseBinaryType = UTType(filenameExtension: "basebinary") {
-            contentTypes.insert(baseBinaryType, at: 0)
-        }
-        panel.allowedContentTypes = contentTypes
+        panel.allowedContentTypes = [UTType(filenameExtension: "basebinary") ?? .data]
         panel.begin { response in
             if response == .OK, let url = panel.url {
                 onSelectLocalFileURL(url)

@@ -381,6 +381,17 @@ struct ACPProtocolTests {
         #expect(afterRediscovery[0].airPlaySpeakerName == "Updated Speaker")
     }
 
+    private static func makeValidBaseBinary(productID: UInt32, versionHigh: UInt8 = 0x07, versionLow: UInt8 = 0x81, bodySize: Int = 2048) -> Data {
+        var data = Data("APPLE-FIRMWARE\0".utf8)
+        data.append(0x2e)
+        data.append(contentsOf: withUnsafeBytes(of: productID.bigEndian) { Array($0) })
+        data.append(contentsOf: [versionHigh, versionLow, 0x80, 0x00, 0x8d, 0x1e, 0x6c, 0x00, 0x00, 0x00, 0x00, 0x00])
+        data.append(Data(repeating: 0x42, count: bodySize))
+        let checksum = Adler32.checksum(data)
+        data.append(contentsOf: withUnsafeBytes(of: checksum.bigEndian) { Array($0) })
+        return data
+    }
+
     @Test("FirmwareService verifies matching catalog payload and rejects mismatched model or empty file")
     func firmwareVerificationChecksModelAndIntegrity() async throws {
         let safety = DefaultSafetyGuard()
@@ -393,27 +404,74 @@ struct ACPProtocolTests {
             firmwareVersion: "7.8.1"
         )
 
-        let payload = Data(repeating: 0x42, count: 2048)
+        let valid115 = Self.makeValidBaseBinary(productID: 115)
         let matchingPkg = FirmwarePackage(
             source: .appleCatalog(version: "7.8.1"),
             targetModelIdentifier: "AirPort10,115",
             version: "7.8.1",
-            sha256Digest: ACPCrypto.sha256Hex(payload),
-            sizeBytes: Int64(payload.count),
-            rawData: payload
+            sha256Digest: ACPCrypto.sha256Hex(valid115),
+            sizeBytes: Int64(valid115.count),
+            rawData: valid115
         )
         let ok = try await service.verify(package: matchingPkg, for: station)
         #expect(ok.isModelCompatible == true)
         #expect(ok.isIntegrityVerified == true)
         #expect(ok.confirmationToken != nil)
 
+        // Random non-firmware file (e.g., PDF bytes) must be rejected even if large enough.
+        var randomBytes = Data("%PDF-1.4\n".utf8)
+        randomBytes.append(Data(repeating: 0x55, count: 4096))
+        let randomLocal = FirmwarePackage(
+            source: .localFile(URL(fileURLWithPath: "/tmp/random.pdf")),
+            targetModelIdentifier: "AirPort10,115",
+            version: "random",
+            sha256Digest: ACPCrypto.sha256Hex(randomBytes),
+            sizeBytes: Int64(randomBytes.count),
+            rawData: randomBytes
+        )
+        let randomRes = try await service.verify(package: randomLocal, for: station)
+        #expect(randomRes.isModelCompatible == false)
+        #expect(randomRes.isIntegrityVerified == false)
+        #expect(randomRes.confirmationToken == nil)
+
+        // Valid .basebinary targeting a different hardware product ID (117 on a 115 station) must be rejected.
+        let valid117 = Self.makeValidBaseBinary(productID: 117)
+        let wrongProductLocal = FirmwarePackage(
+            source: .localFile(URL(fileURLWithPath: "/tmp/wrong-model.basebinary")),
+            targetModelIdentifier: "AirPort10,115",
+            version: "7.8.1",
+            sha256Digest: ACPCrypto.sha256Hex(valid117),
+            sizeBytes: Int64(valid117.count),
+            rawData: valid117
+        )
+        let wrongProductRes = try await service.verify(package: wrongProductLocal, for: station)
+        #expect(wrongProductRes.isModelCompatible == false)
+        #expect(wrongProductRes.isIntegrityVerified == false)
+        #expect(wrongProductRes.confirmationToken == nil)
+
+        // Valid .basebinary with a corrupted byte (bad Adler-32 checksum) must be rejected.
+        var corrupted115 = valid115
+        corrupted115[64] ^= 0xFF
+        let corruptedPkg = FirmwarePackage(
+            source: .localFile(URL(fileURLWithPath: "/tmp/corrupted.basebinary")),
+            targetModelIdentifier: "AirPort10,115",
+            version: "7.8.1",
+            sha256Digest: ACPCrypto.sha256Hex(corrupted115),
+            sizeBytes: Int64(corrupted115.count),
+            rawData: corrupted115
+        )
+        let corruptedRes = try await service.verify(package: corruptedPkg, for: station)
+        #expect(corruptedRes.isModelCompatible == true)
+        #expect(corruptedRes.isIntegrityVerified == false)
+        #expect(corruptedRes.confirmationToken == nil)
+
         let wrongModel = FirmwarePackage(
             source: .appleCatalog(version: "7.8.1"),
             targetModelIdentifier: "AirPort10,117",
             version: "7.8.1",
-            sha256Digest: ACPCrypto.sha256Hex(payload),
-            sizeBytes: Int64(payload.count),
-            rawData: payload
+            sha256Digest: ACPCrypto.sha256Hex(valid115),
+            sizeBytes: Int64(valid115.count),
+            rawData: valid115
         )
         let mismatch = try await service.verify(package: wrongModel, for: station)
         #expect(mismatch.isModelCompatible == false)
@@ -428,6 +486,7 @@ struct ACPProtocolTests {
             rawData: Data()
         )
         let emptyRes = try await service.verify(package: emptyLocal, for: station)
+        #expect(emptyRes.isModelCompatible == false)
         #expect(emptyRes.isIntegrityVerified == false)
     }
 }
