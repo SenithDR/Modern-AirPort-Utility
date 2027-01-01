@@ -56,7 +56,7 @@ struct MainContentView: View {
                 onRefresh: { viewModel.refreshDiscovery() },
                 onOpenSettings: { viewModel.showingAppSettings = true }
             )
-            .navigationSplitViewColumnWidth(min: 230, ideal: 260, max: 320)
+            .navigationSplitViewColumnWidth(min: 260, ideal: 280, max: 340)
         } detail: {
             VStack(spacing: 0) {
                 if viewModel.isLoading {

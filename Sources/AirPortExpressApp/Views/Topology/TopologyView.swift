@@ -81,6 +81,8 @@ public struct TopologyView: View {
                     Button(action: onConfigureOther) {
                         Label("Configure Other", systemImage: "plus.circle")
                             .font(.system(size: 13, weight: .medium))
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                             .padding(.horizontal, 12)
                             .frame(height: 34)
                             .background {

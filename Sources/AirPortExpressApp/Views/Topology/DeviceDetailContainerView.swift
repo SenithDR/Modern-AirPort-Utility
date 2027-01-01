@@ -38,8 +38,6 @@ public struct DeviceDetailContainerView: View {
                             Task { await viewModel.stageMaintenanceAction(.restoreDefaults, for: station) }
                         }
                     )
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 16)
                 }
             case .airPlay:
                 AirPlaySettingsView(
