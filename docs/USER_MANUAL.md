@@ -253,6 +253,21 @@ tarmac-service service uninstall
 ### Standalone Web UI Settings
 Unlike the macOS desktop app (which places preferences in its native Settings window), the standalone Web UI includes a dedicated **Settings** button in the top bar. From Settings you can update the listening port, bind scope, and TLS mode, inspect the active certificate subject and expiry, change the Web UI login password, toggle **Remember base station passwords (encrypted at rest)** (off by default; disables and deletes the encrypted vault when turned off), and clear stored device passwords.
 
+### Uninstalling the Standalone Service
+To remove the background service and optionally delete your stored data and binary interactively:
+
+```bash
+tarmac-service uninstall
+```
+
+For scripted/non-interactive full removal:
+
+```bash
+tarmac-service uninstall --purge-data --remove-binary --yes
+```
+
+On Windows, the service and data are removed automatically and the command prints a `del` command to delete the locked `.exe` after exit.
+
 ### Docker and Compose Deployment
 ```bash
 docker compose -f docker/compose.yaml up -d

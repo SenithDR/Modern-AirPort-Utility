@@ -26,7 +26,7 @@ func main() {
 	os.Exit(runCLI(os.Args[1:]))
 }
 
-func parseGlobalFlags(args []string) (command string, rest []string, dataDir string, cfgPath string, nonInteractive bool, systemScope bool, scopeExplicit bool) {
+func parseGlobalFlags(args []string) (command string, rest []string, dataDir string, cfgPath string, nonInteractive bool, systemScope bool, scopeExplicit bool, purgeData bool, removeBinary bool, yes bool) {
 	var positional []string
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
@@ -48,6 +48,12 @@ func parseGlobalFlags(args []string) (command string, rest []string, dataDir str
 		case "--user":
 			systemScope = false
 			scopeExplicit = true
+		case "--purge-data":
+			purgeData = true
+		case "--remove-binary":
+			removeBinary = true
+		case "--yes", "-y":
+			yes = true
 		default:
 			positional = append(positional, args[i])
 		}
@@ -75,7 +81,7 @@ func parseGlobalFlags(args []string) (command string, rest []string, dataDir str
 }
 
 func runCLI(args []string) int {
-	cmd, rest, dataDir, cfgPath, nonInteractive, systemScope, _ := parseGlobalFlags(args)
+	cmd, rest, dataDir, cfgPath, nonInteractive, systemScope, _, purgeData, removeBinary, yes := parseGlobalFlags(args)
 	isTTY := !nonInteractive && term.IsTerminal(int(os.Stdin.Fd()))
 
 	switch cmd {
@@ -171,6 +177,25 @@ func runCLI(args []string) int {
 	case "service":
 		return runServiceCommand(rest, dataDir, systemScope)
 
+	case "uninstall":
+		exePath, _ := os.Executable()
+		mgr := service.NewManager()
+		_, err := setup.RunUninstall(setup.UninstallOptions{
+			DataDir:          dataDir,
+			BinaryPath:       exePath,
+			SystemScope:      systemScope,
+			PurgeData:        purgeData,
+			RemoveBinary:     removeBinary,
+			Yes:              yes,
+			IsTTY:            isTTY,
+			UninstallService: mgr.Uninstall,
+		})
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Uninstall failed: %v\n", err)
+			return 1
+		}
+		return 0
+
 	case "run":
 		cfg, exists, err := config.Load(cfgPath, dataDir)
 		if err != nil && exists {
@@ -249,7 +274,7 @@ func runCLI(args []string) int {
 
 	default:
 		fmt.Fprintf(os.Stderr, "Unknown command: %s\n", cmd)
-		fmt.Fprintln(os.Stderr, "Usage: tarmac-service [setup|run|service <install|start|stop|restart|status|uninstall>|reset-password|healthcheck|version]")
+		fmt.Fprintln(os.Stderr, "Usage: tarmac-service [setup|run|service <install|start|stop|restart|status|uninstall>|uninstall|reset-password|healthcheck|version]")
 		return 1
 	}
 }

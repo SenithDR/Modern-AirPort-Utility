@@ -50,6 +50,13 @@ Flags for `install`/`uninstall`/`status`: `--system` (system-wide, default when 
 - `status`: Prints plain-language service state (`installed`, `scope`, `running`, `autoStart`) with zero secrets.
 - `uninstall`: Stops and removes the service registration while preserving user data in `--data-dir`.
 
+### `tarmac-service uninstall`
+Flags: `--purge-data`, `--remove-binary`, `--yes` (`-y`), `--system`, `--user`.
+- Always stops and removes the registered OS background service first.
+- When run interactively without `--yes`, prompts whether to also delete `--data-dir` (default No) and whether to delete the `tarmac-service` binary (default No).
+- When run non-interactively with `--purge-data` or `--remove-binary`, requires `--yes` to confirm destructive removal.
+- On Windows, prints a manual `del` instruction for removing the running executable after exit.
+
 ### `tarmac-service reset-password`
 Prompts interactively (masked) for a new Web UI login password (minimum 8 characters) and confirmation, updates `webPasswordHash` and `webPasswordSalt` in `config.json`, and keeps all other settings intact.
 

@@ -59,6 +59,7 @@ Run the interactive first-run setup helper to verify port availability (default 
 ```bash
 ./tarmac-service setup
 ./tarmac-service service status
+./tarmac-service uninstall
 ```
 
 ### Docker Compose
@@ -67,6 +68,7 @@ Start the container with persistent volume storage. On Linux, `network_mode: hos
 
 ```bash
 docker compose -f docker/compose.yaml up -d
+docker compose -f docker/compose.yaml down -v  # uninstall container and volume
 ```
 
 If `TARMAC_WEB_PASSWORD` is omitted on first boot, Tarmac starts in locked browser setup mode and prompts the first visitor to create the Web UI password before any device management routes unlock.
